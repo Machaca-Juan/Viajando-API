@@ -1,0 +1,25 @@
+{
+  "name": "viajando-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node scripts/migrate.js",
+    "admin": "node scripts/admin.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test test/unit.test.js",
+    "test:integration": "node --test test/integration.test.js"
+  },
+  "dependencies": {
+    "dotenv": "16.6.1",
+    "express": "4.22.3",
+    "jsonwebtoken": "9.0.3",
+    "mysql2": "3.26.6",
+    "swagger-ui-express": "5.0.1"
+  }
+}

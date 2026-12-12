@@ -1,0 +1,62 @@
+// Contratos de salida para Swagger y la integración con Retrofit.
+// Los esquemas de entrada se toman directamente de la validación de cada ruta.
+function documentar(spec) {
+  const entero={type:'integer'}, texto={type:'string'}, numero={type:'number'};
+  const nulo=s=>({...s,nullable:true});
+  const ref=name=>({$ref:'#/components/schemas/'+name});
+  const list=name=>({type:'array',items:ref(name)});
+  const obj=properties=>({type:'object',properties,required:Object.keys(properties)});
+  const usuario={id:entero,nombre:texto,correo:texto,rol:texto};
+  const lugar={id:entero,tipo:texto,nombre:texto,categoriaId:entero,descripcion:texto,direccion:texto,zona:texto,
+    latitud:numero,longitud:numero,precioCentimos:nulo(entero),unidadPrecio:nulo(texto),horario:nulo(texto),
+    contacto:nulo(texto),fotoUrl:nulo(texto),responsableId:nulo(entero),estado:texto,categoria:texto,
+    promedio:nulo(numero),totalResenas:entero};
+  const viaje={id:entero,nombre:texto,fechaInicio:{type:'string',format:'date'},dias:entero,presupuestoCentimos:entero};
+  const solicitud={id:entero,motivo:texto,estado:texto,creado:texto};
+  const resena={id:entero,lugarId:entero,puntuacion:entero,comentario:texto,visible:entero};
+  spec.components.schemas={
+    Error:obj({error:texto}), Salud:obj({servicio:texto,estado:texto}), Estado:obj({estado:texto}),
+    Usuario:obj(usuario), Registro:obj({...usuario,codigoRecuperacion:texto}),
+    Login:obj({token:texto,expiresIn:entero,usuario:ref('Usuario')}), Recuperacion:obj({codigoRecuperacion:texto}),
+    Lugar:obj(lugar), Categoria:obj({id:entero,nombre:texto}), Decision:obj({id:entero,estado:texto}),
+    Rol:obj({id:entero,rol:texto}), Solicitud:obj(solicitud), SolicitudAdmin:obj({...solicitud,usuarioId:entero,nombre:texto,correo:texto}),
+    Auditoria:obj({id:entero,actorId:entero,accion:texto,recursoId:entero,fecha:texto}),
+    Resena:obj(resena),ResenaAdmin:obj({...resena,usuarioId:entero}),
+    ResenaPublica:obj({id:entero,autor:texto,puntuacion:entero,comentario:texto}),
+    Itinerario:obj(viaje), Parada:obj({dia:entero,orden:entero,lugarId:entero,nombre:texto,latitud:numero,longitud:numero,costoCentimos:nulo(entero)}),
+    Agenda:obj({...viaje,paradas:list('Parada'),totalConocidoCentimos:entero,preciosPendientes:entero}),
+    Subtotal:obj({dia:entero,costoCentimos:entero}),
+    Opcion:obj({estrategia:texto,totalCentimos:entero,saldoCentimos:entero,paradas:list('Parada'),subtotales:list('Subtotal')}),
+    Propuestas:obj({fechaInicio:viaje.fechaInicio,dias:entero,presupuestoCentimos:entero,opciones:list('Opcion')})
+  };
+  const salidas={
+    'GET /health':'Salud','GET /ready':'Estado',
+    'POST /auth/registro':'Registro','POST /auth/login':'Login','POST /auth/recuperar':'Recuperacion',
+    'GET /me':'Usuario','PATCH /me':'Usuario','GET /me/solicitudes':'Solicitud[]','POST /me/solicitudes':'Decision',
+    'GET /categorias':'Categoria[]','GET /lugares':'Lugar[]','GET /lugares/{id}':'Lugar',
+    'GET /me/negocios':'Lugar[]','GET /me/negocios/{id}':'Lugar','POST /me/negocios':'Lugar','PUT /me/negocios/{id}':'Lugar',
+    'GET /admin/usuarios':'Usuario[]','PATCH /admin/usuarios/{id}/rol':'Rol','GET /admin/solicitudes':'SolicitudAdmin[]',
+    'PATCH /admin/solicitudes/{id}':'Decision','POST /admin/categorias':'Categoria','PUT /admin/categorias/{id}':'Categoria',
+    'GET /admin/lugares':'Lugar[]','POST /admin/atractivos':'Lugar','PUT /admin/atractivos/{id}':'Lugar',
+    'PATCH /admin/lugares/{id}/publicacion':'Decision','GET /admin/auditoria':'Auditoria[]',
+    'GET /me/favoritos':'Lugar[]','GET /me/recomendaciones':'Lugar[]','GET /lugares/{id}/resenas':'ResenaPublica[]',
+    'PUT /lugares/{id}/mi-resena':'Resena','GET /admin/resenas':'ResenaAdmin[]','PATCH /admin/resenas/{id}':'Decision',
+    'GET /itinerarios':'Itinerario[]','POST /itinerarios':'Agenda','GET /itinerarios/{id}':'Agenda',
+    'PUT /itinerarios/{id}':'Agenda','POST /itinerarios/propuestas':'Propuestas'
+  };
+  for(const [path,methods] of Object.entries(spec.paths)){
+    for(const [method,op] of Object.entries(methods)){
+      op.responses.default.content={'application/json':{schema:ref('Error')}};
+      for(const status of Object.keys(op.responses)){
+        if(status==='default'||status==='204') continue;
+        const key=method.toUpperCase()+' '+path;
+        const name=salidas[key];
+        if(!name) throw Error('Documenta la respuesta de '+key);
+        const schema=name.endsWith('[]')?list(name.slice(0,-2)):ref(name);
+        op.responses[status].content={'application/json':{schema}};
+      }
+    }
+  }
+  return spec;
+}
+module.exports={documentar};

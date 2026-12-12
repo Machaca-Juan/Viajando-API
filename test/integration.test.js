@@ -1,0 +1,93 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+require('dotenv').config();
+test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',async()=>{
+  if(!new URL(process.env.DATABASE_URL).pathname.endsWith('_test')) throw Error('Usa una base separada cuyo nombre termine en _test.');
+  const {migrate}=require('../scripts/migrate');
+  const {app,pool}=require('../src/app');
+  const {rows}=require('../src/db');
+  const {encode}=require('../src/credentials');
+  await migrate();
+  const srv=app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>srv.once('listening',resolve));
+  const base='http://127.0.0.1:'+srv.address().port+'/api/v1';
+  const tag=crypto.randomUUID(), clave='Test-'+crypto.randomUUID();
+  async function api(method,path,status,body,token){
+    const r=await fetch(base+path,{method,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
+    const t=await r.text(), data=t?JSON.parse(t):null;
+    assert.equal(r.status,status,method+' '+path+' '+(r.status===status?'':JSON.stringify(data)));
+    return data;
+  }
+  const login=async(email)=> (await api('POST','/auth/login',200,{correo:email,contrasena:clave})).token;
+  try{
+    await api('GET','/ready',200);
+    const adminEmail='ad-'+tag+'@example.com';
+    await rows("INSERT INTO usuarios(nombre,correo,clave,rol) VALUES('Admin',?,?,'ADMINISTRADOR')",[adminEmail,await encode(clave)]);
+    const admin=await login(adminEmail), cat=await api('POST','/admin/categorias',201,{nombre:tag},admin);
+    const crearCuenta=(name)=>api('POST','/auth/registro',201,{nombre:name,correo:name+'-'+tag+'@example.com',contrasena:clave});
+    const a=await crearCuenta('Ana'), b=await crearCuenta('Luis'), t1=await login(a.correo), t2=await login(b.correo);
+    await api('GET','/health',200);
+    await api('GET','/categorias',200);
+    await api('PUT','/admin/categorias/'+cat.id,200,{nombre:tag+'-v2'},admin);
+    assert.equal((await api('PATCH','/me',200,{nombre:'Ana María'},t1)).nombre,'Ana María');
+    await api('GET','/me',200,null,t1);
+    await api('GET','/admin/usuarios',200,null,admin);
+    await api('PATCH','/admin/usuarios/'+a.id+'/rol',200,{rol:'USUARIO'},admin);
+    await api('GET','/admin/usuarios',403,null,t1);
+    for(const token of [t1,t2]){
+      const s=await api('POST','/me/solicitudes',201,{motivo:'Administrar mi negocio'},token);
+      await api('GET','/me/solicitudes',200,null,token);
+      await api('GET','/admin/solicitudes',200,null,admin);
+      await api('PATCH','/admin/solicitudes/'+s.id,200,{estado:'APROBADA'},admin);
+    }
+    const ficha={nombre:'Café',descripcion:'Café de prueba',categoriaId:cat.id,direccion:'Jr. Demo 12',zona:'Puno',latitud:-15.8,longitud:-70.1,precioCentimos:850,unidadPrecio:'CONSUMO',horario:'Lun–sáb 9–18',contacto:'contacto@example.com'};
+    const n=await api('POST','/me/negocios',201,ficha,t1);
+    const atr=await api('POST','/admin/atractivos',201,{...ficha,nombre:'Museo'},admin);
+    await api('PUT','/admin/atractivos/'+atr.id,200,{...ficha,nombre:'Museo local'},admin);
+    await api('PATCH','/admin/lugares/'+atr.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
+    await api('GET','/admin/lugares?estado=PENDIENTE',200,null,admin);
+    assert.equal(n.responsableId,a.id);
+    await api('GET','/me/negocios/'+n.id,200,null,t1);
+    await api('GET','/me/negocios/'+n.id,404,null,t2);
+    await api('PATCH','/admin/usuarios/'+a.id+'/rol',409,{rol:'USUARIO'},admin);
+    await api('GET','/lugares/'+n.id,404);
+    assert.deepEqual(await api('GET','/me/negocios',200,null,t2),[]);
+    await api('PUT','/me/negocios/'+n.id,404,{...ficha,nombre:'Ajeno'},t2);
+    await api('PUT','/me/negocios/'+n.id,200,{...ficha,nombre:'Mi café'},t1);
+    await api('PATCH','/admin/lugares/'+n.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
+    assert.ok((await api('GET','/lugares?categoriaId='+cat.id,200)).some(l=>l.id===n.id));
+    await api('PUT','/me/favoritos/'+n.id,204,null,t1);
+    assert.ok((await api('GET','/me/favoritos',200,null,t1)).some(l=>l.id===n.id));
+    assert.ok((await api('GET','/me/recomendaciones',200,null,t1)).some(l=>l.id===atr.id));
+    await api('DELETE','/me/favoritos/'+n.id,204,null,t1);
+    const r=await api('PUT','/lugares/'+n.id+'/mi-resena',200,{puntuacion:5,comentario:'Excelente'},t2);
+    assert.equal((await api('GET','/lugares/'+n.id+'/resenas',200)).length,1);
+    await api('PATCH','/admin/resenas/'+r.id,200,{estado:'OCULTA'},admin);
+    assert.equal((await api('GET','/lugares/'+n.id+'/resenas',200)).length,0);
+    await api('GET','/admin/resenas',200,null,admin);
+    await api('DELETE','/lugares/'+n.id+'/mi-resena',204,null,t2);
+    await api('GET','/admin/auditoria',200,null,admin);
+    const ajustes={fechaInicio:'2027-01-10',dias:2,presupuestoCentimos:10000};
+    const prop=await api('POST','/itinerarios/propuestas',200,{...ajustes,categorias:[cat.id]},t1);
+    assert.ok(prop.opciones.length>0);
+    const payload={...ajustes,nombre:'Viaje de prueba',paradas:[{dia:1,lugarId:n.id}]};
+    const viaje=await api('POST','/itinerarios',201,payload,t1);
+    await api('GET','/itinerarios',200,null,t1);
+    assert.equal(viaje.paradas[0].latitud,ficha.latitud);
+    await api('GET','/itinerarios/'+viaje.id,404,null,t2);
+    await api('PUT','/itinerarios/'+viaje.id,404,payload,t2);
+    await api('PUT','/itinerarios/'+viaje.id,400,{...payload,paradas:[{dia:1,lugarId:2147483647}]},t1);
+    assert.equal((await api('GET','/itinerarios/'+viaje.id,200,null,t1)).paradas.length,1);
+    await api('PUT','/itinerarios/'+viaje.id,200,{...payload,paradas:[{dia:2,lugarId:n.id}]},t1);
+    await api('DELETE','/itinerarios/'+viaje.id,204,null,t1);
+    await api('POST','/auth/logout',204,null,t1);
+    await api('GET','/me',401,null,t1);
+    const rec=await api('POST','/auth/recuperar',200,{correo:b.correo,codigo:b.codigoRecuperacion,nuevaContrasena:clave+'x'});
+    assert.notEqual(rec.codigoRecuperacion,b.codigoRecuperacion);
+    await api('GET','/me',401,null,t2);
+  } finally {
+    await new Promise(resolve=>srv.close(resolve));
+    await pool.end();
+  }
+});

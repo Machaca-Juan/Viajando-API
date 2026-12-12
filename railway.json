@@ -1,0 +1,11 @@
+{
+  "build": {
+    "builder": "RAILPACK"
+  },
+  "deploy": {
+    "preDeployCommand": "npm run migrate",
+    "startCommand": "npm start",
+    "healthcheckPath": "/api/v1/ready",
+    "healthcheckTimeout": 120
+  }
+}

@@ -1,0 +1,14 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: viajando
+      MYSQL_USER: viajando
+      MYSQL_PASSWORD: ${MYSQL_LOCAL_PASSWORD:?Define MYSQL_LOCAL_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_LOCAL_ROOT_PASSWORD:?Define MYSQL_LOCAL_ROOT_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - viajando_mysql:/var/lib/mysql
+volumes:
+  viajando_mysql:
