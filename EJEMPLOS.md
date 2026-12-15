@@ -36,6 +36,8 @@ El resultado incluye id, responsableId y estado PENDIENTE. Agrega fotoUrl si tie
 
 **Publicar:** como administrador, PATCH /admin/lugares/{id}/publicacion con `{"estado":"PUBLICADO"}`. Verifica que un segundo responsable no pueda editar el negocio del primero. La asignación de una ficha nueva proviene de la identidad del token.
 
+**Rechazar:** usa la misma ruta con `{"estado":"RECHAZADO","motivoRechazo":"Actualiza el horario del local."}`. El responsable verá el motivo en GET /me/negocios. Al editar y reenviar la ficha con PUT /me/negocios/{id}, vuelve a estado PENDIENTE y se limpia el motivo anterior. El catálogo público solo devuelve fichas publicadas. En Railway, la migración `002_motivo_rechazo.sql` debe aplicarse antes de usar este flujo.
+
 ## Explorar y reseñas
 
 - GET /lugares?tipo=NEGOCIO&zona=Puno&q=Caf devuelve las fichas publicadas que coincidan.
