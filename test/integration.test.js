@@ -40,6 +40,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
       await api('GET','/me/solicitudes',200,null,token);
       await api('GET','/admin/solicitudes',200,null,admin);
       await api('PATCH','/admin/solicitudes/'+s.id,200,{estado:'APROBADA'},admin);
+      assert.equal((await api('GET','/me',200,null,token)).rol,'RESPONSABLE_NEGOCIO');
     }
     const ficha={nombre:'Café',descripcion:'Café de prueba',categoriaId:cat.id,direccion:'Jr. Demo 12',zona:'Puno',latitud:-15.8,longitud:-70.1,precioCentimos:850,unidadPrecio:'CONSUMO',horario:'Lun–sáb 9–18',contacto:'contacto@example.com'};
     const n=await api('POST','/me/negocios',201,ficha,t1);
@@ -54,8 +55,22 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('GET','/lugares/'+n.id,404);
     assert.deepEqual(await api('GET','/me/negocios',200,null,t2),[]);
     await api('PUT','/me/negocios/'+n.id,404,{...ficha,nombre:'Ajeno'},t2);
-    await api('PUT','/me/negocios/'+n.id,200,{...ficha,nombre:'Mi café'},t1);
+    const revision='/admin/lugares/'+n.id+'/publicacion';
+    await api('PATCH',revision,403,{estado:'RECHAZADO',motivoRechazo:'Falta indicar el acceso.'},t2);
+    await api('PATCH',revision,400,{estado:'RECHAZADO'},admin);
+    assert.equal((await api('GET','/me/negocios/'+n.id,200,null,t1)).estado,'PENDIENTE');
+    const motivoRechazo='Aclara el horario de atención.';
+    await api('PATCH',revision,200,{estado:'RECHAZADO',motivoRechazo},admin);
+    const rechazada=await api('GET','/me/negocios/'+n.id,200,null,t1);
+    assert.equal(rechazada.estado,'RECHAZADO');
+    assert.equal(rechazada.motivoRechazo,motivoRechazo);
+    await api('GET','/me/negocios/'+n.id,404,null,t2);
+    await api('GET','/lugares/'+n.id,404);
+    const corregida=await api('PUT','/me/negocios/'+n.id,200,{...ficha,nombre:'Mi café'},t1);
+    assert.equal(corregida.estado,'PENDIENTE');
+    assert.equal(corregida.motivoRechazo,null);
     await api('PATCH','/admin/lugares/'+n.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
+    assert.ok(!Object.hasOwn(await api('GET','/lugares/'+n.id,200),'motivoRechazo'));
     assert.ok((await api('GET','/lugares?categoriaId='+cat.id,200)).some(l=>l.id===n.id));
     await api('PUT','/me/favoritos/'+n.id,204,null,t1);
     assert.ok((await api('GET','/me/favoritos',200,null,t1)).some(l=>l.id===n.id));

@@ -12,17 +12,24 @@ const base={
 const requeridos=['nombre','categoriaId','descripcion','direccion','zona','latitud','longitud'];
 const bodyLugar=T.obj(base,requeridos);
 const bodyNegocio=T.obj({...base,horario:T.text(200),contacto:T.text(150)},[...requeridos,'horario','contacto']);
+const bodyPublicacion=T.obj({estado:estados,motivoRechazo:T.text(500,5)},['estado']);
 function datos(b) {
   if ((b.precioCentimos!=null)!==(b.unidadPrecio!=null)) fail(400,'Precio y unidad deben ir juntos.');
   return Object.keys(base).map(k=>b[k]??null);
 }
 const campos=Object.keys(base);
-const selectLugar=`SELECT l.*, c.nombre AS categoria,
+function seleccionLugar(incluirMotivo = false) {
+  return `SELECT l.id,l.tipo,l.responsableId,l.estado,${campos.map(campo=>`l.${campo}`).join(',')},
+  ${incluirMotivo ? 'l.motivoRechazo,' : ''} c.nombre AS categoria,
   (SELECT ROUND(AVG(r.puntuacion),1) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1) AS promedio,
   (SELECT COUNT(*) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1) AS totalResenas
   FROM lugares l JOIN categorias c ON c.id=l.categoriaId`;
+}
+const selectLugar=seleccionLugar();
+const selectLugarRevision=seleccionLugar(true);
 async function uno(id,soloPublicado=true,db) {
-  const [l]=await rows(selectLugar+' WHERE l.id=?'+(soloPublicado?" AND l.estado='PUBLICADO'":''),[id],db);
+  const seleccion=soloPublicado?selectLugar:selectLugarRevision;
+  const [l]=await rows(seleccion+' WHERE l.id=?'+(soloPublicado?" AND l.estado='PUBLICADO'":''),[id],db);
   if(!l) fail(404,'Lugar no encontrado.');
   return l;
 }
@@ -42,7 +49,7 @@ async function editar(tipo,id,b,actor,propio) {
   return transaction(async db=>{
     const [l]=await rows('SELECT id,responsableId,tipo FROM lugares WHERE id=? FOR UPDATE',[id],db);
     if(!l || l.tipo!==tipo || (propio && l.responsableId!==actor)) fail(404,'Lugar no disponible para esta cuenta.');
-    await rows('UPDATE lugares SET '+campos.map(k=>k+'=?').join(',')+",estado='PENDIENTE' WHERE id=?",[...datos(b),id],db);
+    await rows('UPDATE lugares SET '+campos.map(k=>k+'=?').join(',')+",estado='PENDIENTE',motivoRechazo=NULL WHERE id=?",[...datos(b),id],db);
     await audit(db,actor,'EDITAR_'+tipo,id);
     return uno(id,false,db);
   });
@@ -63,9 +70,9 @@ endpoint('get','/lugares','Buscar catálogo y marcadores publicados',{query:{...
 });
 endpoint('get','/lugares/:id','Ficha pública del lugar',{},({params})=>uno(params.id));
 endpoint('get','/me/negocios','Mis negocios y su estado',{auth:RESPONSABLE,query:pageFields},({user,filtros})=>
-  rows(selectLugar+" WHERE l.tipo='NEGOCIO' AND l.responsableId=? ORDER BY l.nombre,l.id"+limit(filtros),[user.id]));
+  rows(selectLugarRevision+" WHERE l.tipo='NEGOCIO' AND l.responsableId=? ORDER BY l.nombre,l.id"+limit(filtros),[user.id]));
 endpoint('get','/me/negocios/:id','Leer ficha propia para editar',{auth:RESPONSABLE},async({user,params})=>{
-  const [negocio]=await rows(selectLugar+" WHERE l.tipo='NEGOCIO' AND l.id=? AND l.responsableId=?",[params.id,user.id]);
+  const [negocio]=await rows(selectLugarRevision+" WHERE l.tipo='NEGOCIO' AND l.id=? AND l.responsableId=?",[params.id,user.id]);
   if(!negocio) fail(404,'Negocio no disponible para esta cuenta.');
   return negocio;
 });
@@ -116,16 +123,24 @@ endpoint('put','/admin/categorias/:id','Renombrar categoría',{auth:ADMIN,body:T
   await audit(db,user.id,'EDITAR_CATEGORIA',params.id);return {id:params.id,...body};
 }));
 endpoint('get','/admin/lugares','Catálogo para revisión',{auth:ADMIN,query:{...pageFields,estado:estados}},({filtros:q})=>
- rows(selectLugar+(q.estado?' WHERE l.estado=?':'')+' ORDER BY l.id DESC'+limit(q),q.estado?[q.estado]:[]));
+ rows(selectLugarRevision+(q.estado?' WHERE l.estado=?':'')+' ORDER BY l.id DESC'+limit(q),q.estado?[q.estado]:[]));
 endpoint('post','/admin/atractivos','Crear ficha de atractivo',{auth:ADMIN,status:201,body:bodyLugar},
  ({user,body})=>crear('ATRACTIVO',body,null,user.id));
 endpoint('put','/admin/atractivos/:id','Editar atractivo',{auth:ADMIN,body:bodyLugar},
  ({user,body,params})=>editar('ATRACTIVO',params.id,body,user.id,false));
-endpoint('patch','/admin/lugares/:id/publicacion','Publicar, retirar o rechazar ficha',{auth:ADMIN,body:T.obj({estado:estados})},
+endpoint('patch','/admin/lugares/:id/publicacion','Publicar, retirar o rechazar una ficha con motivo',{auth:ADMIN,body:bodyPublicacion},
  async({user,body,params})=>transaction(async db=>{
-  const r=await rows('UPDATE lugares SET estado=? WHERE id=?',[body.estado,params.id],db);
-  if(!r.affectedRows) fail(404,'Lugar no encontrado.');
-  await audit(db,user.id,'LUGAR_'+body.estado,params.id);return {id:params.id,estado:body.estado};
+  const {estado,motivoRechazo}=body;
+  if(estado==='RECHAZADO' && !motivoRechazo) fail(400,'Indica qué debe corregirse para rechazar la ficha.');
+  if(estado!=='RECHAZADO' && motivoRechazo) fail(400,'El motivo solo se admite al rechazar la ficha.');
+  const motivo=motivoRechazo??null;
+  const [ficha]=await rows('SELECT estado,motivoRechazo FROM lugares WHERE id=? FOR UPDATE',[params.id],db);
+  if(!ficha) fail(404,'Lugar no encontrado.');
+  if(ficha.estado!==estado || ficha.motivoRechazo!==motivo){
+    await rows('UPDATE lugares SET estado=?,motivoRechazo=? WHERE id=?',[estado,motivo,params.id],db);
+    await audit(db,user.id,'LUGAR_'+estado,params.id);
+  }
+  return {id:params.id,estado,motivoRechazo:motivo};
 }));
 endpoint('get','/admin/auditoria','Cambios administrativos y de fichas',{auth:ADMIN,query:pageFields},({filtros})=>
  rows('SELECT * FROM auditoria ORDER BY id DESC'+limit(filtros)));
