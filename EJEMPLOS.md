@@ -20,6 +20,7 @@ Como Ana, **POST /me/solicitudes** con `{"motivo":"Soy responsable de Café del 
 {
   "nombre": "Café del Puerto",
   "categoriaId": 3,
+  "subtipo": "SERVICIO",
   "descripcion": "Cafetería con desayuno y bebidas calientes.",
   "direccion": "Jr. del Puerto 120",
   "zona": "Puno",
@@ -32,7 +33,7 @@ Como Ana, **POST /me/solicitudes** con `{"motivo":"Soy responsable de Café del 
 }
 ```
 
-El resultado incluye id, responsableId y estado PENDIENTE. Agrega fotoUrl si tienes una imagen accesible por HTTPS. El precio y su unidad se pueden omitir juntos. Al editar usa GET /me/negocios/{id} para precargar la app y PUT a la misma ruta con los campos editables completos. Envía únicamente los atributos del formulario del ejemplo; los campos calculados son de salida.
+El resultado incluye id, responsableId y estado PENDIENTE. Usa `BIEN` para una oferta de productos o `SERVICIO` para una de atención, comida u hospedaje. Las fichas previas y las nuevas sin subtipo se muestran como `SERVICIO`. Agrega fotoUrl si tienes una imagen accesible por HTTPS. El precio y su unidad se pueden omitir juntos. Al editar usa GET /me/negocios/{id} para precargar la app y PUT a la misma ruta con los campos editables completos.
 
 **Publicar:** como administrador, PATCH /admin/lugares/{id}/publicacion con `{"estado":"PUBLICADO"}`. Verifica que un segundo responsable no pueda editar el negocio del primero. La asignación de una ficha nueva proviene de la identidad del token.
 
@@ -40,11 +41,41 @@ El resultado incluye id, responsableId y estado PENDIENTE. Agrega fotoUrl si tie
 
 ## Explorar y reseñas
 
-- GET /lugares?tipo=NEGOCIO&zona=Puno&q=Caf devuelve las fichas publicadas que coincidan.
+| Vista | Catálogo publicado | Subtipos |
+| --- | --- | --- |
+| Lugares | `GET /lugares?grupo=LUGARES` | `ATRACTIVO_TURISTICO`, `FESTIVIDAD`, `EVENTO_CULTURAL` |
+| Ofertas | `GET /lugares?grupo=OFERTAS` | `SERVICIO`, `BIEN` |
+
+- Combina `grupo` con `subtipo`, `categoriaId`, búsqueda `q` o `zona`. Por ejemplo, `GET /lugares?grupo=LUGARES&subtipo=FESTIVIDAD`.
+- `tipo=ATRACTIVO` y `tipo=NEGOCIO` siguen disponibles en el catálogo y las respuestas. Los filtros nuevos sirven para las dos vistas de Explorar.
 - GET /lugares?sur=-15.9&norte=-15.7&oeste=-70.2&este=-69.9 entrega los marcadores del área visible. Recorre la paginación para mapas con muchos lugares.
 - GET /lugares/{id} devuelve la ficha con latitud, longitud, promedio y totalResenas. GET /lugares/{id}/resenas es público.
 - Como usuario autenticado, PUT /me/favoritos/{id} guarda el lugar; DELETE sobre esa ruta lo quita. GET /me/recomendaciones devuelve otros lugares publicados de categorías favoritas.
-- PUT /lugares/{id}/mi-resena con `{"puntuacion":5,"comentario":"Buena atención"}` crea o actualiza una única reseña por persona y lugar. El administrador puede ocultarla con PATCH /admin/resenas/{id} y `{"estado":"OCULTA"}`. Editar una reseña oculta conserva su moderación.
+- PUT /lugares/{id}/mi-resena con `{"puntuacion":5,"comentario":"Buena atención"}` crea o actualiza una única reseña por persona y ficha publicada de cualquiera de los dos grupos. La puntuación admite enteros de 1 a 5. El administrador puede ocultarla con PATCH /admin/resenas/{id} y `{"estado":"OCULTA"}`. Solo las reseñas visibles cuentan en el promedio.
+
+## Proponer un lugar
+
+Una persona con sesión iniciada puede enviar **POST /me/propuestas-lugares**. Usa un `categoriaId` obtenido de GET /categorias.
+
+```json
+{
+  "nombre": "Festival de danzas de muestra",
+  "categoriaId": 2,
+  "descripcion": "Presentaciones de danza y música en la plaza.",
+  "direccion": "Plaza principal",
+  "zona": "Puno",
+  "latitud": -15.84,
+  "longitud": -70.02,
+  "subtipo": "FESTIVIDAD",
+  "fechaInicio": "2027-02-02",
+  "fechaFin": "2027-02-10",
+  "mostrarCredito": true
+}
+```
+
+- La propuesta queda en `PENDIENTE`. Consulta tus propuestas con **GET /me/propuestas-lugares** y corrige una ficha pendiente o rechazada con **PUT /me/propuestas-lugares/{id}**.
+- El administrador revisa **GET /admin/lugares?grupo=LUGARES&estado=PENDIENTE** y decide en **PATCH /admin/lugares/{id}/publicacion**. El nombre público aparece en `propuestoPor` si la persona envió `mostrarCredito: true`. Los lugares oficiales muestran «Equipo Viajando».
+- El equipo puede crear fichas con **POST /admin/atractivos** usando los mismos subtipos de lugares. Las fechas son opcionales para festividades y eventos culturales. Si se indica la fecha final, también se debe indicar la inicial.
 
 ## Viaje manual y mapa
 
