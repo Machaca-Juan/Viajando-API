@@ -9,6 +9,7 @@ const T = {
   int: (minimum = 1, maximum = 2147483647) => ({type:'integer',minimum,maximum}),
   num: (minimum,maximum) => ({type:'number',minimum,maximum}),
   enum: (...values) => ({type:'string',enum:values}),
+  bool: () => ({type:'boolean'}),
   arr: (items,maxItems) => ({type:'array',items,maxItems}),
   obj: (properties, required = Object.keys(properties)) => ({type:'object',properties,required,additionalProperties:false}),
   nullable: schema => ({...schema,nullable:true}),
@@ -34,6 +35,9 @@ function check(schema, value, label, query=false) {
   if (schema.type === 'array') {
     if (!Array.isArray(value) || value.length>schema.maxItems) return bad();
     return value.map((x,i)=>check(schema.items,x,label+'['+i+']'));
+  }
+  if (schema.type === 'boolean') {
+    return typeof value==='boolean'?value:bad();
   }
   if (schema.type === 'integer' || schema.type === 'number') {
     if (query && typeof value==='string' && value.trim()!=='') value=Number(value);

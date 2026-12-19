@@ -29,8 +29,8 @@ app.use(['/api/v1/auth/login','/api/v1/auth/registro','/api/v1/auth/recuperar'],
 endpoint('get','/health','Servicio disponible',{},async()=>({servicio:'Viajando API',estado:'ok'}));
 endpoint('get','/ready','Base conectada con migración aplicada',{},async()=>{
   try {
-    const requeridas=['001_inicial.sql','002_motivo_rechazo.sql'];
-    const datos=await rows('SELECT archivo FROM migraciones WHERE archivo IN (?,?)',requeridas);
+    const requeridas=['001_inicial.sql','002_motivo_rechazo.sql','003_catalogo_y_propuestas.sql'];
+    const datos=await rows('SELECT archivo FROM migraciones WHERE archivo IN (?,?,?)',requeridas);
     if(datos.length!==requeridas.length) throw Error();
     return {estado:'listo'};
   } catch {throw Object.assign(new Error('Base de datos no disponible o sin migrar.'),{status:503});}

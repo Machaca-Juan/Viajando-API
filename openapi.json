@@ -196,6 +196,37 @@
           "categoria": {
             "type": "string"
           },
+          "grupo": {
+            "type": "string",
+            "enum": [
+              "LUGARES",
+              "OFERTAS"
+            ]
+          },
+          "subtipo": {
+            "type": "string",
+            "enum": [
+              "ATRACTIVO_TURISTICO",
+              "FESTIVIDAD",
+              "EVENTO_CULTURAL",
+              "SERVICIO",
+              "BIEN"
+            ]
+          },
+          "fechaInicio": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "fechaFin": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "propuestoPor": {
+            "type": "string",
+            "nullable": true
+          },
           "promedio": {
             "type": "number",
             "nullable": true
@@ -222,6 +253,11 @@
           "responsableId",
           "estado",
           "categoria",
+          "grupo",
+          "subtipo",
+          "fechaInicio",
+          "fechaFin",
+          "propuestoPor",
           "promedio",
           "totalResenas"
         ]
@@ -286,6 +322,37 @@
           "categoria": {
             "type": "string"
           },
+          "grupo": {
+            "type": "string",
+            "enum": [
+              "LUGARES",
+              "OFERTAS"
+            ]
+          },
+          "subtipo": {
+            "type": "string",
+            "enum": [
+              "ATRACTIVO_TURISTICO",
+              "FESTIVIDAD",
+              "EVENTO_CULTURAL",
+              "SERVICIO",
+              "BIEN"
+            ]
+          },
+          "fechaInicio": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "fechaFin": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "propuestoPor": {
+            "type": "string",
+            "nullable": true
+          },
           "promedio": {
             "type": "number",
             "nullable": true
@@ -296,6 +363,21 @@
           "motivoRechazo": {
             "type": "string",
             "nullable": true
+          },
+          "propuestoPorId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "nombreProponente": {
+            "type": "string",
+            "nullable": true
+          },
+          "mostrarCredito": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
           }
         },
         "required": [
@@ -316,9 +398,17 @@
           "responsableId",
           "estado",
           "categoria",
+          "grupo",
+          "subtipo",
+          "fechaInicio",
+          "fechaFin",
+          "propuestoPor",
           "promedio",
           "totalResenas",
-          "motivoRechazo"
+          "motivoRechazo",
+          "propuestoPorId",
+          "nombreProponente",
+          "mostrarCredito"
         ]
       },
       "Categoria": {
@@ -481,7 +571,9 @@
             "type": "integer"
           },
           "puntuacion": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
           },
           "comentario": {
             "type": "string"
@@ -508,7 +600,9 @@
             "type": "integer"
           },
           "puntuacion": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
           },
           "comentario": {
             "type": "string"
@@ -539,7 +633,9 @@
             "type": "string"
           },
           "puntuacion": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
           },
           "comentario": {
             "type": "string"
@@ -1208,6 +1304,33 @@
             }
           },
           {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LUGARES",
+                "OFERTAS"
+              ]
+            }
+          },
+          {
+            "name": "subtipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ATRACTIVO_TURISTICO",
+                "FESTIVIDAD",
+                "EVENTO_CULTURAL",
+                "SERVICIO",
+                "BIEN"
+              ]
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -1505,6 +1628,13 @@
                     "format": "uri",
                     "maxLength": 800,
                     "nullable": true
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "SERVICIO",
+                      "BIEN"
+                    ]
                   }
                 },
                 "required": [
@@ -1690,6 +1820,13 @@
                     "format": "uri",
                     "maxLength": 800,
                     "nullable": true
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "SERVICIO",
+                      "BIEN"
+                    ]
                   }
                 },
                 "required": [
@@ -1702,6 +1839,371 @@
                   "longitud",
                   "horario",
                   "contacto"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LugarRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/propuestas-lugares": {
+      "get": {
+        "summary": "Consultar mis propuestas de lugares",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LugarRevision"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Proponer un lugar para revisión",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "categoriaId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "descripcion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "direccion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "zona": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "latitud": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitud": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "precioCentimos": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "unidadPrecio": {
+                    "type": "string",
+                    "enum": [
+                      "PERSONA",
+                      "NOCHE",
+                      "CONSUMO",
+                      "ENTRADA"
+                    ],
+                    "nullable": true
+                  },
+                  "horario": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "contacto": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150,
+                    "nullable": true
+                  },
+                  "fotoUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 800,
+                    "nullable": true
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "ATRACTIVO_TURISTICO",
+                      "FESTIVIDAD",
+                      "EVENTO_CULTURAL"
+                    ]
+                  },
+                  "fechaInicio": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "fechaFin": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "mostrarCredito": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "nombre",
+                  "categoriaId",
+                  "descripcion",
+                  "direccion",
+                  "zona",
+                  "latitud",
+                  "longitud"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LugarRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/propuestas-lugares/{id}": {
+      "put": {
+        "summary": "Corregir mi propuesta pendiente o rechazada",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "categoriaId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "descripcion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "direccion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "zona": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "latitud": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitud": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "precioCentimos": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "unidadPrecio": {
+                    "type": "string",
+                    "enum": [
+                      "PERSONA",
+                      "NOCHE",
+                      "CONSUMO",
+                      "ENTRADA"
+                    ],
+                    "nullable": true
+                  },
+                  "horario": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "nullable": true
+                  },
+                  "contacto": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150,
+                    "nullable": true
+                  },
+                  "fotoUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 800,
+                    "nullable": true
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "ATRACTIVO_TURISTICO",
+                      "FESTIVIDAD",
+                      "EVENTO_CULTURAL"
+                    ]
+                  },
+                  "fechaInicio": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "fechaFin": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "mostrarCredito": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "nombre",
+                  "categoriaId",
+                  "descripcion",
+                  "direccion",
+                  "zona",
+                  "latitud",
+                  "longitud"
                 ],
                 "additionalProperties": false
               }
@@ -2157,6 +2659,33 @@
             }
           },
           {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LUGARES",
+                "OFERTAS"
+              ]
+            }
+          },
+          {
+            "name": "subtipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ATRACTIVO_TURISTICO",
+                "FESTIVIDAD",
+                "EVENTO_CULTURAL",
+                "SERVICIO",
+                "BIEN"
+              ]
+            }
+          },
+          {
             "name": "estado",
             "in": "query",
             "required": false,
@@ -2284,6 +2813,24 @@
                     "type": "string",
                     "format": "uri",
                     "maxLength": 800,
+                    "nullable": true
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "ATRACTIVO_TURISTICO",
+                      "FESTIVIDAD",
+                      "EVENTO_CULTURAL"
+                    ]
+                  },
+                  "fechaInicio": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "fechaFin": {
+                    "type": "string",
+                    "format": "date",
                     "nullable": true
                   }
                 },
@@ -2423,6 +2970,24 @@
                     "type": "string",
                     "format": "uri",
                     "maxLength": 800,
+                    "nullable": true
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "ATRACTIVO_TURISTICO",
+                      "FESTIVIDAD",
+                      "EVENTO_CULTURAL"
+                    ]
+                  },
+                  "fechaInicio": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "fechaFin": {
+                    "type": "string",
+                    "format": "date",
                     "nullable": true
                   }
                 },

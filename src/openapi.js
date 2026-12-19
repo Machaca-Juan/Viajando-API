@@ -2,6 +2,8 @@
 // Los esquemas de entrada se toman directamente de la validación de cada ruta.
 function documentar(spec) {
   const entero={type:'integer'}, texto={type:'string'}, numero={type:'number'};
+  const fecha={type:'string',format:'date'};
+  const estrellas={type:'integer',minimum:1,maximum:5};
   const nulo=s=>({...s,nullable:true});
   const ref=name=>({$ref:'#/components/schemas/'+name});
   const list=name=>({type:'array',items:ref(name)});
@@ -10,21 +12,27 @@ function documentar(spec) {
   const lugar={id:entero,tipo:texto,nombre:texto,categoriaId:entero,descripcion:texto,direccion:texto,zona:texto,
     latitud:numero,longitud:numero,precioCentimos:nulo(entero),unidadPrecio:nulo(texto),horario:nulo(texto),
     contacto:nulo(texto),fotoUrl:nulo(texto),responsableId:nulo(entero),estado:texto,categoria:texto,
+    grupo:{type:'string',enum:['LUGARES','OFERTAS']},
+    subtipo:{type:'string',enum:['ATRACTIVO_TURISTICO','FESTIVIDAD','EVENTO_CULTURAL','SERVICIO','BIEN']},
+    fechaInicio:nulo(fecha),fechaFin:nulo(fecha),propuestoPor:nulo(texto),
     promedio:nulo(numero),totalResenas:entero};
-  const viaje={id:entero,nombre:texto,fechaInicio:{type:'string',format:'date'},dias:entero,presupuestoCentimos:entero};
+  const viaje={id:entero,nombre:texto,fechaInicio:fecha,dias:entero,presupuestoCentimos:entero};
   const solicitud={id:entero,motivo:texto,estado:texto,creado:texto};
-  const resena={id:entero,lugarId:entero,puntuacion:entero,comentario:texto,visible:entero};
+  const resena={id:entero,lugarId:entero,puntuacion:estrellas,comentario:texto,visible:entero};
   spec.components.schemas={
     Error:obj({error:texto}), Salud:obj({servicio:texto,estado:texto}), Estado:obj({estado:texto}),
     Usuario:obj(usuario), Registro:obj({...usuario,codigoRecuperacion:texto}),
     Login:obj({token:texto,expiresIn:entero,usuario:ref('Usuario')}), Recuperacion:obj({codigoRecuperacion:texto}),
-    Lugar:obj(lugar), LugarRevision:obj({...lugar,motivoRechazo:nulo(texto)}),
+    Lugar:obj(lugar), LugarRevision:obj({
+      ...lugar,motivoRechazo:nulo(texto),propuestoPorId:nulo(entero),nombreProponente:nulo(texto),
+      mostrarCredito:{type:'integer',enum:[0,1]}
+    }),
     Categoria:obj({id:entero,nombre:texto}), Decision:obj({id:entero,estado:texto}),
     Publicacion:obj({id:entero,estado:texto,motivoRechazo:nulo(texto)}),
     Rol:obj({id:entero,rol:texto}), Solicitud:obj(solicitud), SolicitudAdmin:obj({...solicitud,usuarioId:entero,nombre:texto,correo:texto}),
     Auditoria:obj({id:entero,actorId:entero,accion:texto,recursoId:entero,fecha:texto}),
     Resena:obj(resena),ResenaAdmin:obj({...resena,usuarioId:entero}),
-    ResenaPublica:obj({id:entero,autor:texto,puntuacion:entero,comentario:texto}),
+    ResenaPublica:obj({id:entero,autor:texto,puntuacion:estrellas,comentario:texto}),
     Itinerario:obj(viaje), Parada:obj({dia:entero,orden:entero,lugarId:entero,nombre:texto,latitud:numero,longitud:numero,costoCentimos:nulo(entero)}),
     Agenda:obj({...viaje,paradas:list('Parada'),totalConocidoCentimos:entero,preciosPendientes:entero}),
     Subtotal:obj({dia:entero,costoCentimos:entero}),
@@ -37,6 +45,8 @@ function documentar(spec) {
     'GET /me':'Usuario','PATCH /me':'Usuario','GET /me/solicitudes':'Solicitud[]','POST /me/solicitudes':'Decision',
     'GET /categorias':'Categoria[]','GET /lugares':'Lugar[]','GET /lugares/{id}':'Lugar',
     'GET /me/negocios':'LugarRevision[]','GET /me/negocios/{id}':'LugarRevision','POST /me/negocios':'LugarRevision','PUT /me/negocios/{id}':'LugarRevision',
+    'GET /me/propuestas-lugares':'LugarRevision[]','POST /me/propuestas-lugares':'LugarRevision',
+    'PUT /me/propuestas-lugares/{id}':'LugarRevision',
     'GET /admin/usuarios':'Usuario[]','PATCH /admin/usuarios/{id}/rol':'Rol','GET /admin/solicitudes':'SolicitudAdmin[]',
     'PATCH /admin/solicitudes/{id}':'Decision','POST /admin/categorias':'Categoria','PUT /admin/categorias/{id}':'Categoria',
     'GET /admin/lugares':'LugarRevision[]','POST /admin/atractivos':'LugarRevision','PUT /admin/atractivos/{id}':'LugarRevision',
