@@ -41,6 +41,15 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     const comida=categoriasOfertas.find(c=>c.nombre==='Comida y bebidas');
     const hospedaje=categoriasOfertas.find(c=>c.nombre==='Hospedaje');
     const otra=categoriasOfertas.find(c=>c.permitePersonalizada===1);
+    const productos=await api('GET','/categorias?grupo=OFERTAS&subtipo=BIEN',200);
+    const servicios=await api('GET','/categorias?grupo=OFERTAS&subtipo=SERVICIO',200);
+    const artesanias=productos.find(c=>c.nombre==='Compras y artesanías');
+    assert.ok(artesanias && !productos.some(c=>c.id===hospedaje.id));
+    assert.ok(servicios.some(c=>c.id===hospedaje.id) && !servicios.some(c=>c.id===artesanias.id));
+    assert.ok(productos.some(c=>c.id===otra.id) && servicios.some(c=>c.id===otra.id));
+    const fotoAdjunta=(await require('sharp')({
+      create:{width:200,height:150,channels:3,background:'#ff5d8f'}
+    }).png().toBuffer()).toString('base64');
     assert.ok(categoriasLugares.every(c=>c.grupo==='LUGARES' && c.id!==hospedaje.id));
     assert.ok(categoriasOfertas.every(c=>c.grupo==='OFERTAS'));
     const fiesta={
@@ -52,7 +61,9 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('POST','/me/propuestas-lugares',400,{...fiesta,subtipo:'BIEN'},t1);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,categoriaId:hospedaje.id},t1);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,propuestoPorId:b.id},t1);
-    const propuesta=await api('POST','/me/propuestas-lugares',201,fiesta,t1);
+    const propuesta=await api('POST','/me/propuestas-lugares',201,{...fiesta,fotoAdjunta},t1);
+    assert.equal(propuesta.tieneFotoAdjunta,1);
+    await api('GET','/lugares/'+propuesta.id+'/foto',404);
     assert.equal(propuesta.propuestoPorId,a.id);
     assert.equal(propuesta.estado,'PENDIENTE');
     assert.equal(propuesta.fechaInicio,fiesta.fechaInicio);
@@ -77,6 +88,11 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     }
     const fiestaPublicada=await api('GET','/lugares/'+propuesta.id,200);
     assert.equal(fiestaPublicada.propuestoPor,'Ana María');
+    const verFoto=await fetch(base+'/lugares/'+propuesta.id+'/foto');
+    assert.equal(verFoto.status,200);
+    assert.match(verFoto.headers.get('content-type'),/^image\/jpeg/);
+    const jpg=await require('sharp')(Buffer.from(await verFoto.arrayBuffer())).metadata();
+    assert.equal(jpg.format,'jpeg');
     assert.ok(!Object.hasOwn(fiestaPublicada,'propuestoPorId'));
     assert.ok(!Object.hasOwn(fiestaPublicada,'nombreProponente'));
     assert.equal((await api('GET','/lugares/'+privada.id,200)).propuestoPor,null);
@@ -95,9 +111,25 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     const n=await api('POST','/me/negocios',201,fichaOferta,t1);
     assert.equal(n.subtipo,'SERVICIO');
     assert.equal(n.grupo,'OFERTAS');
-    const bien=await api('POST','/me/negocios',201,{...fichaOferta,nombre:'Recuerdos',subtipo:'BIEN'},t2);
+    await api('POST','/me/negocios',400,{...fichaOferta,categoriaId:hospedaje.id,subtipo:'BIEN'},t2);
+    const producto={...fichaOferta,categoriaId:artesanias.id,nombre:'Recuerdos',subtipo:'BIEN',
+      unidadPrecio:'UNIDAD',modalidad:'ENVIO',horario:null};
+    await api('POST','/me/negocios',400,{...producto,unidadPrecio:'NOCHE'},t2);
+    await api('POST','/me/negocios',400,{...producto,modalidad:'CON_RESERVA'},t2);
+    await api('POST','/me/negocios',400,{...producto,fotoAdjunta:'YWJjZA=='},t2);
+    await api('POST','/me/negocios',400,{...producto,fotoAdjunta,fotoUrl:'https://example.com/foto.jpg'},t2);
+    const bien=await api('POST','/me/negocios',201,{...producto,fotoAdjunta},t2);
     assert.equal(bien.subtipo,'BIEN');
-    assert.equal((await api('PUT','/me/negocios/'+bien.id,200,{...fichaOferta,nombre:'Recuerdos de Puno'},t2)).subtipo,'BIEN');
+    assert.equal(bien.horario,null);
+    assert.equal(bien.modalidad,'ENVIO');
+    assert.equal(bien.tieneFotoAdjunta,1);
+    const corregido=await api('PUT','/me/negocios/'+bien.id,200,{
+      ...producto,nombre:'Recuerdos de Puno',fotoUrl:'https://example.com/foto.jpg'
+    },t2);
+    assert.equal(corregido.tieneFotoAdjunta,0);
+    assert.equal(corregido.fotoUrl,'https://example.com/foto.jpg');
+    const servicioSimilar=await api('POST','/me/negocios',201,{...fichaOferta,nombre:'Otro café'},t2);
+    await api('PATCH','/admin/lugares/'+servicioSimilar.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
     const personalizada=await api('POST','/me/negocios',201,{
       ...fichaOferta,categoriaId:otra.id,nombre:'Apoyo de viaje',categoriaPersonalizada:'Guardado de equipaje'
     },t2);
@@ -143,7 +175,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.ok(ofertas.every(l=>l.tipo==='NEGOCIO'));
     await api('PUT','/me/favoritos/'+n.id,204,null,t1);
     assert.ok((await api('GET','/me/favoritos',200,null,t1)).some(l=>l.id===n.id));
-    assert.ok((await api('GET','/me/recomendaciones',200,null,t1)).some(l=>l.id===bien.id));
+    assert.ok((await api('GET','/me/recomendaciones',200,null,t1)).some(l=>l.id===servicioSimilar.id));
     await api('DELETE','/me/favoritos/'+n.id,204,null,t1);
     await api('PUT','/lugares/'+n.id+'/mi-resena',400,{puntuacion:6,comentario:'Inválida'},t2);
     const r=await api('PUT','/lugares/'+n.id+'/mi-resena',200,{puntuacion:5,comentario:'Excelente'},t2);

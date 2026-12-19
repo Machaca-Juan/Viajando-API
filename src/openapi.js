@@ -11,7 +11,7 @@ function documentar(spec) {
   const usuario={id:entero,nombre:texto,correo:texto,rol:texto};
   const lugar={id:entero,tipo:texto,nombre:texto,categoriaId:entero,descripcion:texto,direccion:texto,zona:texto,
     latitud:numero,longitud:numero,precioCentimos:nulo(entero),unidadPrecio:nulo(texto),horario:nulo(texto),
-    contacto:nulo(texto),fotoUrl:nulo(texto),responsableId:nulo(entero),estado:texto,categoria:texto,
+    contacto:nulo(texto),fotoUrl:nulo(texto),fotoRuta:nulo(texto),tieneFotoAdjunta:entero,modalidad:nulo(texto),responsableId:nulo(entero),estado:texto,categoria:texto,
     grupo:{type:'string',enum:['LUGARES','OFERTAS']},
     subtipo:{type:'string',enum:['ATRACTIVO_TURISTICO','FESTIVIDAD','SERVICIO','BIEN']},
     categoriaPersonalizada:nulo(texto),
@@ -43,6 +43,9 @@ function documentar(spec) {
     Opcion:obj({estrategia:texto,totalCentimos:entero,saldoCentimos:entero,paradas:list('Parada'),subtotales:list('Subtotal')}),
     Propuestas:obj({fechaInicio:viaje.fechaInicio,dias:entero,presupuestoCentimos:entero,opciones:list('Opcion')})
   };
+  Object.assign(spec.components.schemas.Categoria.properties,{
+    admiteBien:{type:'integer',enum:[0,1]}, admiteServicio:{type:'integer',enum:[0,1]}
+  });
   const salidas={
     'GET /health':'Salud','GET /ready':'Estado',
     'POST /auth/registro':'Registro','POST /auth/login':'Login','POST /auth/recuperar':'Recuperacion',
@@ -66,6 +69,10 @@ function documentar(spec) {
       for(const status of Object.keys(op.responses)){
         if(status==='default'||status==='204') continue;
         const key=method.toUpperCase()+' '+path;
+        if(key==='GET /lugares/{id}/foto'){
+          op.responses[status]={description:'Foto JPEG',content:{'image/jpeg':{schema:{type:'string',format:'binary'}}}};
+          continue;
+        }
         const name=salidas[key];
         if(!name) throw Error('Documenta la respuesta de '+key);
         const schema=name.endsWith('[]')?list(name.slice(0,-2)):ref(name);
