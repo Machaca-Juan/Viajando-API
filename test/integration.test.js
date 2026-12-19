@@ -151,8 +151,52 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.equal(reclasificada.categoriaPersonalizada,null);
     await api('PATCH','/admin/lugares/'+bien.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
     const atr=await api('POST','/admin/atractivos',201,{...ficha,nombre:'Museo'},admin);
+    const guiaAdmin='/admin/atractivos/'+atr.id+'/guia';
+    const fichaPublica='/lugares/'+atr.id;
+    const primeraGuia={
+      altitudMetros:3820, temperaturaMinC:4, temperaturaMaxC:16,
+      referenciaTemperatura:'Valores ficticios para la prueba', comoLlegar:'Entrada por la plaza.',
+      duracionVisitaMinutos:90, actividades:[
+        {titulo:'Recorrido guiado',duracionMinutos:40},
+        {titulo:'Ver la exposición',descripcion:'Sala principal'}
+      ], recomendaciones:['Consulta el horario.','Revisa la disponibilidad.']
+    };
+    assert.deepEqual(await api('GET',guiaAdmin,200,null,admin),{lugarId:atr.id,guia:null});
+    await api('PATCH',guiaAdmin,401,primeraGuia);
+    await api('PATCH',guiaAdmin,403,primeraGuia,t1);
+    await api('PATCH','/admin/atractivos/'+n.id+'/guia',404,primeraGuia,admin);
+    await api('PATCH',guiaAdmin,400,{},admin);
+    const guardada=await api('PATCH',guiaAdmin,200,primeraGuia,admin);
+    assert.equal(guardada.guia.altitudMetros,3820);
+    assert.deepEqual(guardada.guia.actividades.map(a=>a.titulo),['Recorrido guiado','Ver la exposición']);
+    assert.deepEqual(guardada.guia.recomendaciones,primeraGuia.recomendaciones);
+    assert.ok(!Number.isNaN(Date.parse(guardada.guia.actualizadoEn)));
+    await api('GET',fichaPublica,404);
+    await api('PATCH',guiaAdmin,400,{temperaturaMinC:17,actividades:[]},admin);
+    assert.deepEqual(await api('GET',guiaAdmin,200,null,admin),guardada);
+    await Promise.all([
+      api('PATCH',guiaAdmin,200,{accesibilidad:'Acceso por el patio.'},admin),
+      api('PATCH',guiaAdmin,200,{reservasOPermisos:'Consultar cupos.'},admin)
+    ]);
+    const parcial=await api('PATCH',guiaAdmin,200,{
+      temperaturaMinC:null,actividades:[{titulo:'Ver la exposición'}],recomendaciones:[]
+    },admin);
+    assert.equal(parcial.guia.temperaturaMinC,null);
+    assert.equal(parcial.guia.temperaturaMaxC,16);
+    assert.equal(parcial.guia.accesibilidad,'Acceso por el patio.');
+    assert.equal(parcial.guia.reservasOPermisos,'Consultar cupos.');
+    assert.deepEqual(parcial.guia.actividades,[{titulo:'Ver la exposición',descripcion:null,duracionMinutos:null}]);
+    assert.deepEqual(parcial.guia.recomendaciones,[]);
     await api('PUT','/admin/atractivos/'+atr.id,200,{...ficha,nombre:'Museo local'},admin);
     await api('PATCH','/admin/lugares/'+atr.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
+    const museoPublicado=await api('GET',fichaPublica,200);
+    assert.deepEqual(museoPublicado.guia,parcial.guia);
+    await api('PATCH',guiaAdmin,200,{mejorEpoca:'Durante la temporada de actividades.'},admin);
+    assert.equal((await api('GET',fichaPublica,200)).estado,'PUBLICADO');
+    const museoEnLista=(await api('GET','/lugares?q=Museo',200)).find(l=>l.id===atr.id);
+    assert.ok(museoEnLista && !Object.hasOwn(museoEnLista,'guia'));
+    assert.ok((await api('GET','/admin/auditoria?limite=100',200,null,admin))
+      .some(a=>a.accion==='ACTUALIZAR_GUIA_ATRACTIVO' && a.recursoId===atr.id));
     await api('GET','/admin/lugares?estado=PENDIENTE',200,null,admin);
     assert.equal(n.responsableId,a.id);
     await api('GET','/me/negocios/'+n.id,200,null,t1);
@@ -177,7 +221,9 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.equal(corregida.estado,'PENDIENTE');
     assert.equal(corregida.motivoRechazo,null);
     await api('PATCH','/admin/lugares/'+n.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
-    assert.ok(!Object.hasOwn(await api('GET','/lugares/'+n.id,200),'motivoRechazo'));
+    const negocioPublicado=await api('GET','/lugares/'+n.id,200);
+    assert.ok(!Object.hasOwn(negocioPublicado,'motivoRechazo'));
+    assert.equal(negocioPublicado.guia,null);
     assert.ok((await api('GET','/lugares?categoriaId='+comida.id,200)).some(l=>l.id===n.id));
     const lugaresFiltrados=await api('GET','/lugares?grupo=LUGARES&subtipo=FESTIVIDAD',200);
     assert.ok(lugaresFiltrados.some(l=>l.id===propuesta.id));

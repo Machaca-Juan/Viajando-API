@@ -300,6 +300,287 @@
           "totalResenas"
         ]
       },
+      "LugarDetalle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "categoriaId": {
+            "type": "integer"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "zona": {
+            "type": "string"
+          },
+          "latitud": {
+            "type": "number"
+          },
+          "longitud": {
+            "type": "number"
+          },
+          "distritoUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "distrito": {
+            "type": "string",
+            "nullable": true
+          },
+          "provinciaUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "provincia": {
+            "type": "string",
+            "nullable": true
+          },
+          "precioCentimos": {
+            "type": "integer",
+            "nullable": true
+          },
+          "unidadPrecio": {
+            "type": "string",
+            "nullable": true
+          },
+          "horario": {
+            "type": "string",
+            "nullable": true
+          },
+          "contacto": {
+            "type": "string",
+            "nullable": true
+          },
+          "fotoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "fotoRuta": {
+            "type": "string",
+            "nullable": true
+          },
+          "tieneFotoAdjunta": {
+            "type": "integer"
+          },
+          "modalidad": {
+            "type": "string",
+            "nullable": true
+          },
+          "responsableId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "estado": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "grupo": {
+            "type": "string",
+            "enum": [
+              "LUGARES",
+              "OFERTAS"
+            ]
+          },
+          "subtipo": {
+            "type": "string",
+            "enum": [
+              "ATRACTIVO_TURISTICO",
+              "FESTIVIDAD",
+              "SERVICIO",
+              "BIEN"
+            ]
+          },
+          "categoriaPersonalizada": {
+            "type": "string",
+            "nullable": true
+          },
+          "fechaInicio": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "fechaFin": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "propuestoPor": {
+            "type": "string",
+            "nullable": true
+          },
+          "promedio": {
+            "type": "number",
+            "nullable": true
+          },
+          "totalResenas": {
+            "type": "integer"
+          },
+          "guia": {
+            "$ref": "#/components/schemas/GuiaAtractivo"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "nombre",
+          "categoriaId",
+          "descripcion",
+          "direccion",
+          "zona",
+          "latitud",
+          "longitud",
+          "distritoUbigeo",
+          "distrito",
+          "provinciaUbigeo",
+          "provincia",
+          "precioCentimos",
+          "unidadPrecio",
+          "horario",
+          "contacto",
+          "fotoUrl",
+          "fotoRuta",
+          "tieneFotoAdjunta",
+          "modalidad",
+          "responsableId",
+          "estado",
+          "categoria",
+          "grupo",
+          "subtipo",
+          "categoriaPersonalizada",
+          "fechaInicio",
+          "fechaFin",
+          "propuestoPor",
+          "promedio",
+          "totalResenas",
+          "guia"
+        ]
+      },
+      "ActividadAtractivo": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string",
+            "nullable": true
+          },
+          "duracionMinutos": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "titulo",
+          "descripcion",
+          "duracionMinutos"
+        ]
+      },
+      "GuiaAtractivo": {
+        "type": "object",
+        "properties": {
+          "altitudMetros": {
+            "type": "integer",
+            "nullable": true
+          },
+          "temperaturaMinC": {
+            "type": "integer",
+            "nullable": true
+          },
+          "temperaturaMaxC": {
+            "type": "integer",
+            "nullable": true
+          },
+          "referenciaTemperatura": {
+            "type": "string",
+            "nullable": true
+          },
+          "mejorEpoca": {
+            "type": "string",
+            "nullable": true
+          },
+          "duracionVisitaMinutos": {
+            "type": "integer",
+            "nullable": true
+          },
+          "comoLlegar": {
+            "type": "string",
+            "nullable": true
+          },
+          "accesibilidad": {
+            "type": "string",
+            "nullable": true
+          },
+          "reservasOPermisos": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuenteUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actividades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActividadAtractivo"
+            }
+          },
+          "recomendaciones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "altitudMetros",
+          "temperaturaMinC",
+          "temperaturaMaxC",
+          "referenciaTemperatura",
+          "mejorEpoca",
+          "duracionVisitaMinutos",
+          "comoLlegar",
+          "accesibilidad",
+          "reservasOPermisos",
+          "fuenteUrl",
+          "actualizadoEn",
+          "actividades",
+          "recomendaciones"
+        ],
+        "nullable": true
+      },
+      "GuiaAtractivoAdmin": {
+        "type": "object",
+        "properties": {
+          "lugarId": {
+            "type": "integer"
+          },
+          "guia": {
+            "$ref": "#/components/schemas/GuiaAtractivo"
+          }
+        },
+        "required": [
+          "lugarId",
+          "guia"
+        ]
+      },
       "LugarRevision": {
         "type": "object",
         "properties": {
@@ -1737,7 +2018,7 @@
     },
     "/lugares/{id}": {
       "get": {
-        "summary": "Ficha pública del lugar",
+        "summary": "Ficha pública del lugar y su guía",
         "tags": [
           "lugares"
         ],
@@ -1760,7 +2041,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Lugar"
+                  "$ref": "#/components/schemas/LugarDetalle"
                 }
               }
             }
@@ -3531,6 +3812,213 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LugarRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/atractivos/{id}/guia": {
+      "get": {
+        "summary": "Consultar la guía de un atractivo",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Rol requerido: ADMINISTRADOR",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuiaAtractivoAdmin"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Actualizar datos y listas de una guía",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Rol requerido: ADMINISTRADOR",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "altitudMetros": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9000,
+                    "nullable": true
+                  },
+                  "temperaturaMinC": {
+                    "type": "integer",
+                    "minimum": -80,
+                    "maximum": 60,
+                    "nullable": true
+                  },
+                  "temperaturaMaxC": {
+                    "type": "integer",
+                    "minimum": -80,
+                    "maximum": 60,
+                    "nullable": true
+                  },
+                  "referenciaTemperatura": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "nullable": true
+                  },
+                  "mejorEpoca": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150,
+                    "nullable": true
+                  },
+                  "duracionVisitaMinutos": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "nullable": true
+                  },
+                  "comoLlegar": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "nullable": true
+                  },
+                  "accesibilidad": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "nullable": true
+                  },
+                  "reservasOPermisos": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "nullable": true
+                  },
+                  "fuenteUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 800,
+                    "nullable": true
+                  },
+                  "actividades": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "titulo": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "descripcion": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 600,
+                          "nullable": true
+                        },
+                        "duracionMinutos": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1440,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "titulo"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 20
+                  },
+                  "recomendaciones": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "maxItems": 20
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuiaAtractivoAdmin"
                 }
               }
             }

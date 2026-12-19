@@ -2,6 +2,7 @@ const {T,endpoint,fail,limit,pageFields,audit}=require('../http');
 const {rows,transaction}=require('../db');
 const {camposFoto,procesarFoto,guardarFoto}=require('../fotos');
 const {ubigeoProvincia,ubigeoDistrito,ubicacionFicha}=require('../ubicaciones');
+const {bodyGuia,leerGuia,consultarGuiaAdmin,actualizarGuia}=require('../guiasAtractivos');
 const ADMIN='ADMINISTRADOR', RESPONSABLE='RESPONSABLE_NEGOCIO';
 const tipos=T.enum('ATRACTIVO','NEGOCIO');
 const grupos={LUGARES:'ATRACTIVO',OFERTAS:'NEGOCIO'};
@@ -213,7 +214,10 @@ endpoint('get','/lugares','Buscar catálogo y marcadores publicados',{query:{...
   }
   return rows(selectLugar+' WHERE '+cond.join(' AND ')+' ORDER BY l.nombre,l.id'+limit(q),args);
 });
-endpoint('get','/lugares/:id','Ficha pública del lugar',{},({params})=>uno(params.id));
+endpoint('get','/lugares/:id','Ficha pública del lugar y su guía',{},({params})=>transaction(async db=>{
+  const lugar=await uno(params.id,true,db);
+  return {...lugar,guia:lugar.tipo==='ATRACTIVO'?await leerGuia(lugar.id,db):null};
+}));
 endpoint('get','/lugares/:id/foto','Foto del lugar publicado',{media:'image/jpeg'},async({params})=>{
   const [foto]=await rows("SELECT f.contenido FROM fotos_lugares f JOIN lugares l ON l.id=f.lugarId WHERE l.id=? AND l.estado='PUBLICADO'",[params.id]);
   if(!foto) fail(404,'Foto no disponible.');
@@ -298,6 +302,10 @@ endpoint('post','/admin/atractivos','Crear ficha de atractivo',{auth:ADMIN,statu
  ({user,body})=>crear('ATRACTIVO',body,null,user.id));
 endpoint('put','/admin/atractivos/:id','Editar atractivo',{auth:ADMIN,body:bodyLugar,foto:true},
  ({user,body,params})=>editar('ATRACTIVO',params.id,body,user.id));
+endpoint('get','/admin/atractivos/:id/guia','Consultar la guía de un atractivo',{auth:ADMIN},
+ ({params})=>consultarGuiaAdmin(params.id));
+endpoint('patch','/admin/atractivos/:id/guia','Actualizar datos y listas de una guía',{auth:ADMIN,body:bodyGuia},
+ ({user,params,body})=>actualizarGuia(params.id,user.id,body));
 endpoint('patch','/admin/lugares/:id/publicacion','Publicar, retirar o rechazar una ficha con motivo',{auth:ADMIN,body:bodyPublicacion},
  async({user,body,params})=>transaction(async db=>{
   const {estado,motivoRechazo}=body;

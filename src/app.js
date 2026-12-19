@@ -29,7 +29,7 @@ app.use(['/api/v1/auth/login','/api/v1/auth/registro','/api/v1/auth/recuperar'],
 endpoint('get','/health','Servicio disponible',{},async()=>({servicio:'Viajando API',estado:'ok'}));
 endpoint('get','/ready','Base conectada con migración aplicada',{},async()=>{
   try {
-    const requeridas=['001_inicial.sql','002_motivo_rechazo.sql','003_catalogo_y_propuestas.sql','004_categorias_por_grupo.sql','005_tipos_ofertas_y_fotos.sql','006_ubigeo_puno.sql'];
+    const requeridas=['001_inicial.sql','002_motivo_rechazo.sql','003_catalogo_y_propuestas.sql','004_categorias_por_grupo.sql','005_tipos_ofertas_y_fotos.sql','006_ubigeo_puno.sql','007_guias_atractivos.sql'];
     const datos=await rows('SELECT archivo FROM migraciones WHERE archivo IN ('+requeridas.map(()=>'?').join(',')+')',requeridas);
     if(datos.length!==requeridas.length) throw Error();
     return {estado:'listo'};
