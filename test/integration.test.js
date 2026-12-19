@@ -144,17 +144,50 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('PUT','/me/propuestas-lugares/'+propuesta.id,409,fiesta,t1);
     assert.ok((await api('GET','/me/propuestas-lugares',200,null,t1)).some(l=>l.id===propuesta.id));
     for(const token of [t1,t2]){
-      const s=await api('POST','/me/solicitudes',201,{motivo:'Administrar mi negocio'},token);
+      const motivo=token===t1?'Negocio: Mi café anterior\nTipo: Cafetería\nDistrito: Juliaca\nContacto: contacto@example.com':'Administrar mi negocio';
+      const s=await api('POST','/me/solicitudes',201,{motivo},token);
       await api('GET','/me/solicitudes',200,null,token);
       await api('GET','/admin/solicitudes',200,null,admin);
       await api('PATCH','/admin/solicitudes/'+s.id,200,{estado:'APROBADA'},admin);
       assert.equal((await api('GET','/me',200,null,token)).rol,'RESPONSABLE_NEGOCIO');
     }
+    const anterior=(await api('GET','/me/borrador-negocio',200,null,t1)).borrador;
+    assert.equal(anterior.nombre,'Mi café anterior');
+    assert.equal(anterior.distritoAnterior,'Juliaca');
+    const c=await crearCuenta('Comerciante');
+    const t3=await login(c.correo);
+    const datosNegocio={
+      nombre:'Café de mi solicitud',subtipo:'SERVICIO',categoriaId:comida.id,
+      distritoUbigeo:'211101',contacto:'negocio@example.com'
+    };
+    await api('POST','/me/solicitudes',400,{datosNegocio:{...datosNegocio,subtipo:'BIEN'}},t3);
+    const solicitudNegocio=await api('POST','/me/solicitudes',201,{datosNegocio},t3);
+    await api('GET','/me/borrador-negocio',403,null,t3);
+    await api('PATCH','/admin/solicitudes/'+solicitudNegocio.id,200,{estado:'APROBADA'},admin);
+    const {borrador}=await api('GET','/me/borrador-negocio',200,null,t3);
+    assert.equal(borrador.solicitudId,solicitudNegocio.id);
+    for(const [campo,valor] of Object.entries(datosNegocio)) assert.equal(borrador[campo],valor);
+    assert.equal(borrador.provinciaUbigeo,'2111');
+    assert.ok(!Object.hasOwn(borrador,'latitud'));
+    assert.equal((await api('GET','/me/borrador-negocio',200,null,t2)).borrador,null);
+    const fichaBorrador={...ficha,...datosNegocio,solicitudId:borrador.solicitudId};
+    await api('POST','/me/negocios',404,fichaBorrador,t2);
+    await api('POST','/me/negocios',400,{...fichaBorrador,latitud:undefined},t3);
+    assert.equal((await api('GET','/me/borrador-negocio',200,null,t3)).borrador.solicitudId,borrador.solicitudId);
+    const publicaciones=await Promise.all([
+      api('POST','/me/negocios',201,fichaBorrador,t3),
+      api('POST','/me/negocios',201,fichaBorrador,t3),
+    ]);
+    assert.equal(publicaciones[0].id,publicaciones[1].id);
+    assert.equal(publicaciones[0].estado,'PENDIENTE');
+    assert.equal((await api('GET','/me/borrador-negocio',200,null,t3)).borrador,null);
+    await api('GET','/lugares/'+publicaciones[0].id,404);
     await api('POST','/me/negocios',400,ficha,t1);
     await api('POST','/me/negocios',400,{...ficha,categoriaId:comida.id,guia:guiaPropuesta},t1);
     await api('POST','/me/negocios',400,{...ficha,categoriaId:otra.id},t1);
     const fichaOferta={...ficha,categoriaId:comida.id,distritoUbigeo:'211101'};
     const n=await api('POST','/me/negocios',201,fichaOferta,t1);
+    assert.equal((await api('GET','/me/borrador-negocio',200,null,t1)).borrador,null);
     assert.equal(n.subtipo,'SERVICIO');
     assert.equal(n.grupo,'OFERTAS');
     assert.equal(n.distrito,'Juliaca');
