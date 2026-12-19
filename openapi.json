@@ -208,10 +208,13 @@
             "enum": [
               "ATRACTIVO_TURISTICO",
               "FESTIVIDAD",
-              "EVENTO_CULTURAL",
               "SERVICIO",
               "BIEN"
             ]
+          },
+          "categoriaPersonalizada": {
+            "type": "string",
+            "nullable": true
           },
           "fechaInicio": {
             "type": "string",
@@ -255,6 +258,7 @@
           "categoria",
           "grupo",
           "subtipo",
+          "categoriaPersonalizada",
           "fechaInicio",
           "fechaFin",
           "propuestoPor",
@@ -334,10 +338,13 @@
             "enum": [
               "ATRACTIVO_TURISTICO",
               "FESTIVIDAD",
-              "EVENTO_CULTURAL",
               "SERVICIO",
               "BIEN"
             ]
+          },
+          "categoriaPersonalizada": {
+            "type": "string",
+            "nullable": true
           },
           "fechaInicio": {
             "type": "string",
@@ -400,6 +407,7 @@
           "categoria",
           "grupo",
           "subtipo",
+          "categoriaPersonalizada",
           "fechaInicio",
           "fechaFin",
           "propuestoPor",
@@ -419,11 +427,28 @@
           },
           "nombre": {
             "type": "string"
+          },
+          "grupo": {
+            "type": "string",
+            "enum": [
+              "LUGARES",
+              "OFERTAS"
+            ],
+            "nullable": true
+          },
+          "permitePersonalizada": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
           }
         },
         "required": [
           "id",
-          "nombre"
+          "nombre",
+          "grupo",
+          "permitePersonalizada"
         ]
       },
       "Decision": {
@@ -1242,12 +1267,25 @@
     },
     "/categorias": {
       "get": {
-        "summary": "Listar categorías",
+        "summary": "Listar categorías por grupo",
         "tags": [
           "categorias"
         ],
         "security": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LUGARES",
+                "OFERTAS"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Respuesta JSON",
@@ -1635,6 +1673,12 @@
                       "SERVICIO",
                       "BIEN"
                     ]
+                  },
+                  "categoriaPersonalizada": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -1827,6 +1871,12 @@
                       "SERVICIO",
                       "BIEN"
                     ]
+                  },
+                  "categoriaPersonalizada": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -2522,6 +2572,13 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "grupo": {
+                    "type": "string",
+                    "enum": [
+                      "LUGARES",
+                      "OFERTAS"
+                    ]
                   }
                 },
                 "required": [

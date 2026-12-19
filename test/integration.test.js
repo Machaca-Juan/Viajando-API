@@ -36,6 +36,13 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('PATCH','/admin/usuarios/'+a.id+'/rol',200,{rol:'USUARIO'},admin);
     await api('GET','/admin/usuarios',403,null,t1);
     const ficha={nombre:'Café',descripcion:'Café de prueba',categoriaId:cat.id,direccion:'Jr. Demo 12',zona:'Puno',latitud:-15.8,longitud:-70.1,precioCentimos:850,unidadPrecio:'CONSUMO',horario:'Lun–sáb 9–18',contacto:'contacto@example.com'};
+    const categoriasLugares=await api('GET','/categorias?grupo=LUGARES',200);
+    const categoriasOfertas=await api('GET','/categorias?grupo=OFERTAS',200);
+    const comida=categoriasOfertas.find(c=>c.nombre==='Comida y bebidas');
+    const hospedaje=categoriasOfertas.find(c=>c.nombre==='Hospedaje');
+    const otra=categoriasOfertas.find(c=>c.permitePersonalizada===1);
+    assert.ok(categoriasLugares.every(c=>c.grupo==='LUGARES' && c.id!==hospedaje.id));
+    assert.ok(categoriasOfertas.every(c=>c.grupo==='OFERTAS'));
     const fiesta={
       ...ficha,nombre:'Fiesta de prueba',subtipo:'FESTIVIDAD',
       fechaInicio:'2027-02-02',fechaFin:'2027-02-10',mostrarCredito:true
@@ -43,6 +50,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('POST','/me/propuestas-lugares',401,fiesta);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,fechaFin:'2027-01-31'},t1);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,subtipo:'BIEN'},t1);
+    await api('POST','/me/propuestas-lugares',400,{...fiesta,categoriaId:hospedaje.id},t1);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,propuestoPorId:b.id},t1);
     const propuesta=await api('POST','/me/propuestas-lugares',201,fiesta,t1);
     assert.equal(propuesta.propuestoPorId,a.id);
@@ -63,6 +71,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     const privada=await api('POST','/me/propuestas-lugares',201,{
       ...ficha,nombre:'Exposición de prueba',subtipo:'EVENTO_CULTURAL',mostrarCredito:false
     },t2);
+    assert.equal(privada.subtipo,'FESTIVIDAD');
     for(const id of [propuesta.id,privada.id]){
       await api('PATCH','/admin/lugares/'+id+'/publicacion',200,{estado:'PUBLICADO'},admin);
     }
@@ -80,12 +89,23 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
       await api('PATCH','/admin/solicitudes/'+s.id,200,{estado:'APROBADA'},admin);
       assert.equal((await api('GET','/me',200,null,token)).rol,'RESPONSABLE_NEGOCIO');
     }
-    const n=await api('POST','/me/negocios',201,ficha,t1);
+    await api('POST','/me/negocios',400,ficha,t1);
+    await api('POST','/me/negocios',400,{...ficha,categoriaId:otra.id},t1);
+    const fichaOferta={...ficha,categoriaId:comida.id};
+    const n=await api('POST','/me/negocios',201,fichaOferta,t1);
     assert.equal(n.subtipo,'SERVICIO');
     assert.equal(n.grupo,'OFERTAS');
-    const bien=await api('POST','/me/negocios',201,{...ficha,nombre:'Recuerdos',subtipo:'BIEN'},t2);
+    const bien=await api('POST','/me/negocios',201,{...fichaOferta,nombre:'Recuerdos',subtipo:'BIEN'},t2);
     assert.equal(bien.subtipo,'BIEN');
-    assert.equal((await api('PUT','/me/negocios/'+bien.id,200,{...ficha,nombre:'Recuerdos de Puno'},t2)).subtipo,'BIEN');
+    assert.equal((await api('PUT','/me/negocios/'+bien.id,200,{...fichaOferta,nombre:'Recuerdos de Puno'},t2)).subtipo,'BIEN');
+    const personalizada=await api('POST','/me/negocios',201,{
+      ...fichaOferta,categoriaId:otra.id,nombre:'Apoyo de viaje',categoriaPersonalizada:'Guardado de equipaje'
+    },t2);
+    assert.equal(personalizada.categoria,'Guardado de equipaje');
+    await api('PATCH','/admin/lugares/'+personalizada.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
+    assert.ok((await api('GET','/lugares?grupo=OFERTAS&q=equipaje',200)).some(l=>l.id===personalizada.id));
+    const reclasificada=await api('PUT','/me/negocios/'+personalizada.id,200,fichaOferta,t2);
+    assert.equal(reclasificada.categoriaPersonalizada,null);
     await api('PATCH','/admin/lugares/'+bien.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
     const atr=await api('POST','/admin/atractivos',201,{...ficha,nombre:'Museo'},admin);
     await api('PUT','/admin/atractivos/'+atr.id,200,{...ficha,nombre:'Museo local'},admin);
@@ -109,12 +129,12 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.equal(rechazada.motivoRechazo,motivoRechazo);
     await api('GET','/me/negocios/'+n.id,404,null,t2);
     await api('GET','/lugares/'+n.id,404);
-    const corregida=await api('PUT','/me/negocios/'+n.id,200,{...ficha,nombre:'Mi café'},t1);
+    const corregida=await api('PUT','/me/negocios/'+n.id,200,{...fichaOferta,nombre:'Mi café'},t1);
     assert.equal(corregida.estado,'PENDIENTE');
     assert.equal(corregida.motivoRechazo,null);
     await api('PATCH','/admin/lugares/'+n.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
     assert.ok(!Object.hasOwn(await api('GET','/lugares/'+n.id,200),'motivoRechazo'));
-    assert.ok((await api('GET','/lugares?categoriaId='+cat.id,200)).some(l=>l.id===n.id));
+    assert.ok((await api('GET','/lugares?categoriaId='+comida.id,200)).some(l=>l.id===n.id));
     const lugaresFiltrados=await api('GET','/lugares?grupo=LUGARES&subtipo=FESTIVIDAD',200);
     assert.ok(lugaresFiltrados.some(l=>l.id===propuesta.id));
     assert.ok(lugaresFiltrados.every(l=>l.tipo==='ATRACTIVO' && l.subtipo==='FESTIVIDAD'));
@@ -123,7 +143,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.ok(ofertas.every(l=>l.tipo==='NEGOCIO'));
     await api('PUT','/me/favoritos/'+n.id,204,null,t1);
     assert.ok((await api('GET','/me/favoritos',200,null,t1)).some(l=>l.id===n.id));
-    assert.ok((await api('GET','/me/recomendaciones',200,null,t1)).some(l=>l.id===atr.id));
+    assert.ok((await api('GET','/me/recomendaciones',200,null,t1)).some(l=>l.id===bien.id));
     await api('DELETE','/me/favoritos/'+n.id,204,null,t1);
     await api('PUT','/lugares/'+n.id+'/mi-resena',400,{puntuacion:6,comentario:'Inválida'},t2);
     const r=await api('PUT','/lugares/'+n.id+'/mi-resena',200,{puntuacion:5,comentario:'Excelente'},t2);
