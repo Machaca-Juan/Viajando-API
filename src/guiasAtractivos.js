@@ -58,27 +58,37 @@ async function sustituirLista(db,lugarId,tabla,columnasLista,elementos) {
     parametros,db);
 }
 
+async function guardarGuia(lugarId,body,db,{reemplazar=false}={}) {
+  const anterior=reemplazar?null:await datosGuia(lugarId,db);
+  const datos={...anterior,...body};
+  if(datos.temperaturaMinC!=null && datos.temperaturaMaxC!=null && datos.temperaturaMinC>datos.temperaturaMaxC)
+    fail(400,'La temperatura mínima no puede superar a la máxima.');
+  const valores=columnas.map(campo=>datos[campo]??null);
+  const actividades=body.actividades??(reemplazar?[]:undefined);
+  const recomendaciones=body.recomendaciones??(reemplazar?[]:undefined);
+  if(reemplazar && valores.every(valor=>valor===null) && !actividades.length && !recomendaciones.length){
+    await rows('DELETE FROM guias_atractivos WHERE lugarId=?',[lugarId],db);
+    return;
+  }
+  await rows(`INSERT INTO guias_atractivos(lugarId,${columnas.join(',')},actualizadoEn)
+    VALUES(?,${columnas.map(()=>'?').join(',')},UTC_TIMESTAMP())
+    ON DUPLICATE KEY UPDATE ${columnas.map(campo=>campo+'=?').join(',')},actualizadoEn=UTC_TIMESTAMP()`,
+    [lugarId,...valores,...valores],db);
+  if(actividades)
+    await sustituirLista(db,lugarId,'actividades_atractivos',['titulo','descripcion','duracionMinutos'],
+      actividades.map(a=>[a.titulo,a.descripcion??null,a.duracionMinutos??null]));
+  if(recomendaciones)
+    await sustituirLista(db,lugarId,'recomendaciones_atractivos',['texto'],recomendaciones.map(texto=>[texto]));
+}
+
 async function actualizarGuia(lugarId,actor,body) {
   if(Object.keys(body).length===0) fail(400,'Indica al menos un campo de la guía.');
   return transaction(async db=>{
     await comprobarAtractivo(lugarId,db,true);
-    const anterior=await datosGuia(lugarId,db);
-    const datos={...anterior,...body};
-    if(datos.temperaturaMinC!=null && datos.temperaturaMaxC!=null && datos.temperaturaMinC>datos.temperaturaMaxC)
-      fail(400,'La temperatura mínima no puede superar a la máxima.');
-    const valores=columnas.map(campo=>datos[campo]??null);
-    await rows(`INSERT INTO guias_atractivos(lugarId,${columnas.join(',')},actualizadoEn)
-      VALUES(?,${columnas.map(()=>'?').join(',')},UTC_TIMESTAMP())
-      ON DUPLICATE KEY UPDATE ${columnas.map(campo=>campo+'=?').join(',')},actualizadoEn=UTC_TIMESTAMP()`,
-      [lugarId,...valores,...valores],db);
-    if(Object.hasOwn(body,'actividades'))
-      await sustituirLista(db,lugarId,'actividades_atractivos',['titulo','descripcion','duracionMinutos'],
-        body.actividades.map(a=>[a.titulo,a.descripcion??null,a.duracionMinutos??null]));
-    if(Object.hasOwn(body,'recomendaciones'))
-      await sustituirLista(db,lugarId,'recomendaciones_atractivos',['texto'],body.recomendaciones.map(texto=>[texto]));
+    await guardarGuia(lugarId,body,db);
     await audit(db,actor,'ACTUALIZAR_GUIA_ATRACTIVO',lugarId);
     return {lugarId,guia:await leerGuia(lugarId,db)};
   });
 }
 
-module.exports={bodyGuia,leerGuia,consultarGuiaAdmin,actualizarGuia};
+module.exports={bodyGuia,leerGuia,guardarGuia,consultarGuiaAdmin,actualizarGuia};

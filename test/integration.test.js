@@ -66,7 +66,23 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('POST','/me/propuestas-lugares',400,{...fiesta,subtipo:'BIEN'},t1);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,categoriaId:hospedaje.id},t1);
     await api('POST','/me/propuestas-lugares',400,{...fiesta,propuestoPorId:b.id},t1);
-    const propuesta=await api('POST','/me/propuestas-lugares',201,{...fiesta,fotoAdjunta},t1);
+    const guiaPropuesta={
+      altitudMetros:3820,temperaturaMinC:-4,temperaturaMaxC:15,
+      actividades:[{titulo:'Visitar la plaza'},{titulo:'Recorrido guiado',duracionMinutos:40}],
+      recomendaciones:['Revisar el horario.','Consultar el acceso.']
+    };
+    await api('POST','/me/propuestas-lugares',400,{
+      ...fiesta,guia:{temperaturaMinC:18,temperaturaMaxC:5}
+    },t1);
+    assert.deepEqual(await api('GET','/me/propuestas-lugares',200,null,t1),[]);
+    const propuesta=await api('POST','/me/propuestas-lugares',201,{...fiesta,fotoAdjunta,guia:guiaPropuesta},t1);
+    const propuestaRuta='/me/propuestas-lugares/'+propuesta.id;
+    assert.equal(propuesta.guia.altitudMetros,3820);
+    assert.equal(propuesta.guia.temperaturaMinC,-4);
+    assert.deepEqual(propuesta.guia.actividades.map(a=>a.titulo),['Visitar la plaza','Recorrido guiado']);
+    await api('GET',propuestaRuta,401);
+    await api('GET',propuestaRuta,404,null,t2);
+    assert.deepEqual((await api('GET',propuestaRuta,200,null,t1)).guia,propuesta.guia);
     assert.equal(propuesta.tieneFotoAdjunta,1);
     await api('GET','/lugares/'+propuesta.id+'/foto',404);
     assert.equal(propuesta.propuestoPorId,a.id);
@@ -88,15 +104,35 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     const corregidaFiesta=await api('PUT','/me/propuestas-lugares/'+propuesta.id,200,{...fiesta,direccion:'Plaza central'},t1);
     assert.equal(corregidaFiesta.estado,'PENDIENTE');
     assert.equal(corregidaFiesta.motivoRechazo,null);
+    assert.deepEqual(corregidaFiesta.guia,propuesta.guia);
+    await api('PUT',propuestaRuta,400,{
+      ...fiesta,nombre:'Este cambio se deshace',guia:{temperaturaMinC:22,temperaturaMaxC:5}
+    },t1);
+    assert.equal((await api('GET',propuestaRuta,200,null,t1)).nombre,fiesta.nombre);
+    const conGuiaEditada=await api('PUT',propuestaRuta,200,{
+      ...fiesta,direccion:'Plaza central',
+      guia:{accesibilidad:'Entrada por la plaza.',actividades:[{titulo:'Visitar la plaza'}]}
+    },t1);
+    assert.equal(conGuiaEditada.guia.altitudMetros,null);
+    assert.equal(conGuiaEditada.guia.temperaturaMinC,null);
+    assert.equal(conGuiaEditada.guia.accesibilidad,'Entrada por la plaza.');
+    assert.deepEqual(conGuiaEditada.guia.recomendaciones,[]);
+    assert.deepEqual((await api('GET',propuestaRuta,200,null,t1)).guia,conGuiaEditada.guia);
     const privada=await api('POST','/me/propuestas-lugares',201,{
-      ...ficha,nombre:'Exposición de prueba',subtipo:'EVENTO_CULTURAL',mostrarCredito:false
+      ...ficha,nombre:'Exposición de prueba',subtipo:'EVENTO_CULTURAL',mostrarCredito:false,guia:{mejorEpoca:'De prueba.'}
     },t2);
     assert.equal(privada.subtipo,'FESTIVIDAD');
+    const sinGuia=await api('PUT','/me/propuestas-lugares/'+privada.id,200,{
+      ...ficha,nombre:privada.nombre,guia:{}
+    },t2);
+    assert.equal(sinGuia.guia,null);
+    assert.equal((await api('GET','/me/propuestas-lugares/'+privada.id,200,null,t2)).guia,null);
     for(const id of [propuesta.id,privada.id]){
       await api('PATCH','/admin/lugares/'+id+'/publicacion',200,{estado:'PUBLICADO'},admin);
     }
     const fiestaPublicada=await api('GET','/lugares/'+propuesta.id,200);
     assert.equal(fiestaPublicada.propuestoPor,'Ana María');
+    assert.deepEqual(fiestaPublicada.guia,conGuiaEditada.guia);
     const verFoto=await fetch(base+'/lugares/'+propuesta.id+'/foto');
     assert.equal(verFoto.status,200);
     assert.match(verFoto.headers.get('content-type'),/^image\/jpeg/);
@@ -115,6 +151,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
       assert.equal((await api('GET','/me',200,null,token)).rol,'RESPONSABLE_NEGOCIO');
     }
     await api('POST','/me/negocios',400,ficha,t1);
+    await api('POST','/me/negocios',400,{...ficha,categoriaId:comida.id,guia:guiaPropuesta},t1);
     await api('POST','/me/negocios',400,{...ficha,categoriaId:otra.id},t1);
     const fichaOferta={...ficha,categoriaId:comida.id,distritoUbigeo:'211101'};
     const n=await api('POST','/me/negocios',201,fichaOferta,t1);
