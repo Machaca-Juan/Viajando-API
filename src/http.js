@@ -4,6 +4,14 @@ const jwt = require('jsonwebtoken');
 
 const router = express.Router();
 const paths = {};
+const parserNormal = express.json({limit:'100kb'});
+const parserFoto = express.json({limit:'650kb'});
+const rutasFoto = new Map();
+
+function parsearJson(req,res,next) {
+  if (rutasFoto.get(req.method)?.some(ruta=>ruta.test(req.path))) return next();
+  return parserNormal(req,res,next);
+}
 const T = {
   text: (maxLength, minLength = 1) => ({type:'string', minLength, maxLength}),
   int: (minimum = 1, maximum = 2147483647) => ({type:'integer',minimum,maximum}),
@@ -79,6 +87,11 @@ function endpoint(method,path,summary,opts,fn) {
   const docPath=path.replace(/:(\w+)/g,'{$1}');
   const status=opts.status||200;
   const query=opts.query||{};
+  if(opts.foto){
+    const rutas=rutasFoto.get(method.toUpperCase())??[];
+    rutas.push(new RegExp('^/api/v1'+path.replace(/:\w+/g,'[^/]+')+'/?$','i'));
+    rutasFoto.set(method.toUpperCase(),rutas);
+  }
   paths[docPath] ||= {};
   paths[docPath][method]={
     summary, tags:[opts.tag || path.split('/')[1]],security:opts.auth?[{bearerAuth:[]}]:[],
@@ -96,9 +109,12 @@ function endpoint(method,path,summary,opts,fn) {
       }
       for(const name of names) req.params[name]=check(T.int(),req.params[name],name,true);
       req.filtros=check(T.obj(query,[]),req.query,'query',true);
+      if (opts.foto) await new Promise((resolve,reject)=>parserFoto(req,res,error=>error?reject(error):resolve()));
       if (opts.body) req.body=check(opts.body,req.body,'body');
       const result=await fn(req);
-      if(status===204) res.status(204).end(); else res.status(status).json(result);
+      if(status===204) res.status(204).end();
+      else if(opts.media) res.status(status).type(opts.media).send(result);
+      else res.status(status).json(result);
     } catch(e) {next(e);}
   });
 }
@@ -108,4 +124,4 @@ const limit = q => {const [n,start]=page(q);return ' LIMIT '+n+' OFFSET '+start;
 async function audit(db,actor,accion,id) {
   await rows('INSERT INTO auditoria(actorId,accion,recursoId) VALUES(?,?,?)',[actor,accion,id],db);
 }
-module.exports={router,paths,T,check,endpoint,fail,pageFields,limit,audit};
+module.exports={router,paths,T,check,endpoint,fail,pageFields,limit,audit,parsearJson};

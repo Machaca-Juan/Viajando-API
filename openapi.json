@@ -186,6 +186,17 @@
             "type": "string",
             "nullable": true
           },
+          "fotoRuta": {
+            "type": "string",
+            "nullable": true
+          },
+          "tieneFotoAdjunta": {
+            "type": "integer"
+          },
+          "modalidad": {
+            "type": "string",
+            "nullable": true
+          },
           "responsableId": {
             "type": "integer",
             "nullable": true
@@ -253,6 +264,9 @@
           "horario",
           "contacto",
           "fotoUrl",
+          "fotoRuta",
+          "tieneFotoAdjunta",
+          "modalidad",
           "responsableId",
           "estado",
           "categoria",
@@ -313,6 +327,17 @@
             "nullable": true
           },
           "fotoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "fotoRuta": {
+            "type": "string",
+            "nullable": true
+          },
+          "tieneFotoAdjunta": {
+            "type": "integer"
+          },
+          "modalidad": {
             "type": "string",
             "nullable": true
           },
@@ -402,6 +427,9 @@
           "horario",
           "contacto",
           "fotoUrl",
+          "fotoRuta",
+          "tieneFotoAdjunta",
+          "modalidad",
           "responsableId",
           "estado",
           "categoria",
@@ -437,6 +465,20 @@
             "nullable": true
           },
           "permitePersonalizada": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "admiteBien": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "admiteServicio": {
             "type": "integer",
             "enum": [
               0,
@@ -1284,6 +1326,18 @@
                 "OFERTAS"
               ]
             }
+          },
+          {
+            "name": "subtipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SERVICIO",
+                "BIEN"
+              ]
+            }
           }
         ],
         "responses": {
@@ -1521,6 +1575,50 @@
         }
       }
     },
+    "/lugares/{id}/foto": {
+      "get": {
+        "summary": "Foto del lugar publicado",
+        "tags": [
+          "lugares"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Foto JPEG",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/negocios": {
       "get": {
         "summary": "Mis negocios y su estado",
@@ -1647,14 +1745,21 @@
                       "PERSONA",
                       "NOCHE",
                       "CONSUMO",
-                      "ENTRADA"
+                      "ENTRADA",
+                      "HORA",
+                      "VIAJE",
+                      "SERVICIO",
+                      "UNIDAD",
+                      "PAQUETE",
+                      "KILO"
                     ],
                     "nullable": true
                   },
                   "horario": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "nullable": true
                   },
                   "contacto": {
                     "type": "string",
@@ -1667,12 +1772,33 @@
                     "maxLength": 800,
                     "nullable": true
                   },
+                  "fotoAdjunta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600000,
+                    "format": "byte",
+                    "description": "Foto en Base64 sin prefijo. Máximo 450 000 bytes."
+                  },
+                  "quitarFotoAdjunta": {
+                    "type": "boolean"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
                       "SERVICIO",
                       "BIEN"
                     ]
+                  },
+                  "modalidad": {
+                    "type": "string",
+                    "enum": [
+                      "RECOJO",
+                      "ENVIO",
+                      "RECOJO_Y_ENVIO",
+                      "CON_RESERVA",
+                      "SIN_RESERVA"
+                    ],
+                    "nullable": true
                   },
                   "categoriaPersonalizada": {
                     "type": "string",
@@ -1689,7 +1815,6 @@
                   "zona",
                   "latitud",
                   "longitud",
-                  "horario",
                   "contacto"
                 ],
                 "additionalProperties": false
@@ -1845,14 +1970,21 @@
                       "PERSONA",
                       "NOCHE",
                       "CONSUMO",
-                      "ENTRADA"
+                      "ENTRADA",
+                      "HORA",
+                      "VIAJE",
+                      "SERVICIO",
+                      "UNIDAD",
+                      "PAQUETE",
+                      "KILO"
                     ],
                     "nullable": true
                   },
                   "horario": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "nullable": true
                   },
                   "contacto": {
                     "type": "string",
@@ -1865,12 +1997,33 @@
                     "maxLength": 800,
                     "nullable": true
                   },
+                  "fotoAdjunta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600000,
+                    "format": "byte",
+                    "description": "Foto en Base64 sin prefijo. Máximo 450 000 bytes."
+                  },
+                  "quitarFotoAdjunta": {
+                    "type": "boolean"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
                       "SERVICIO",
                       "BIEN"
                     ]
+                  },
+                  "modalidad": {
+                    "type": "string",
+                    "enum": [
+                      "RECOJO",
+                      "ENVIO",
+                      "RECOJO_Y_ENVIO",
+                      "CON_RESERVA",
+                      "SIN_RESERVA"
+                    ],
+                    "nullable": true
                   },
                   "categoriaPersonalizada": {
                     "type": "string",
@@ -1887,7 +2040,6 @@
                   "zona",
                   "latitud",
                   "longitud",
-                  "horario",
                   "contacto"
                 ],
                 "additionalProperties": false
@@ -2043,7 +2195,13 @@
                       "PERSONA",
                       "NOCHE",
                       "CONSUMO",
-                      "ENTRADA"
+                      "ENTRADA",
+                      "HORA",
+                      "VIAJE",
+                      "SERVICIO",
+                      "UNIDAD",
+                      "PAQUETE",
+                      "KILO"
                     ],
                     "nullable": true
                   },
@@ -2064,6 +2222,16 @@
                     "format": "uri",
                     "maxLength": 800,
                     "nullable": true
+                  },
+                  "fotoAdjunta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600000,
+                    "format": "byte",
+                    "description": "Foto en Base64 sin prefijo. Máximo 450 000 bytes."
+                  },
+                  "quitarFotoAdjunta": {
+                    "type": "boolean"
                   },
                   "subtipo": {
                     "type": "string",
@@ -2202,7 +2370,13 @@
                       "PERSONA",
                       "NOCHE",
                       "CONSUMO",
-                      "ENTRADA"
+                      "ENTRADA",
+                      "HORA",
+                      "VIAJE",
+                      "SERVICIO",
+                      "UNIDAD",
+                      "PAQUETE",
+                      "KILO"
                     ],
                     "nullable": true
                   },
@@ -2223,6 +2397,16 @@
                     "format": "uri",
                     "maxLength": 800,
                     "nullable": true
+                  },
+                  "fotoAdjunta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600000,
+                    "format": "byte",
+                    "description": "Foto en Base64 sin prefijo. Máximo 450 000 bytes."
+                  },
+                  "quitarFotoAdjunta": {
+                    "type": "boolean"
                   },
                   "subtipo": {
                     "type": "string",
@@ -2579,6 +2763,13 @@
                       "LUGARES",
                       "OFERTAS"
                     ]
+                  },
+                  "subtipo": {
+                    "type": "string",
+                    "enum": [
+                      "SERVICIO",
+                      "BIEN"
+                    ]
                   }
                 },
                 "required": [
@@ -2850,7 +3041,13 @@
                       "PERSONA",
                       "NOCHE",
                       "CONSUMO",
-                      "ENTRADA"
+                      "ENTRADA",
+                      "HORA",
+                      "VIAJE",
+                      "SERVICIO",
+                      "UNIDAD",
+                      "PAQUETE",
+                      "KILO"
                     ],
                     "nullable": true
                   },
@@ -2871,6 +3068,16 @@
                     "format": "uri",
                     "maxLength": 800,
                     "nullable": true
+                  },
+                  "fotoAdjunta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600000,
+                    "format": "byte",
+                    "description": "Foto en Base64 sin prefijo. Máximo 450 000 bytes."
+                  },
+                  "quitarFotoAdjunta": {
+                    "type": "boolean"
                   },
                   "subtipo": {
                     "type": "string",
@@ -3007,7 +3214,13 @@
                       "PERSONA",
                       "NOCHE",
                       "CONSUMO",
-                      "ENTRADA"
+                      "ENTRADA",
+                      "HORA",
+                      "VIAJE",
+                      "SERVICIO",
+                      "UNIDAD",
+                      "PAQUETE",
+                      "KILO"
                     ],
                     "nullable": true
                   },
@@ -3028,6 +3241,16 @@
                     "format": "uri",
                     "maxLength": 800,
                     "nullable": true
+                  },
+                  "fotoAdjunta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600000,
+                    "format": "byte",
+                    "description": "Foto en Base64 sin prefijo. Máximo 450 000 bytes."
+                  },
+                  "quitarFotoAdjunta": {
+                    "type": "boolean"
                   },
                   "subtipo": {
                     "type": "string",
