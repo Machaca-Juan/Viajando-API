@@ -18,6 +18,10 @@ function documentar(spec) {
     categoriaPersonalizada:nulo(texto),
     fechaInicio:nulo(fecha),fechaFin:nulo(fecha),propuestoPor:nulo(texto),
     promedio:nulo(numero),totalResenas:entero};
+  const lugarRevision={
+    ...lugar,motivoRechazo:nulo(texto),propuestoPorId:nulo(entero),nombreProponente:nulo(texto),
+    mostrarCredito:{type:'integer',enum:[0,1]}
+  };
   const viaje={id:entero,nombre:texto,fechaInicio:fecha,dias:entero,presupuestoCentimos:entero};
   const solicitud={id:entero,motivo:texto,estado:texto,creado:texto};
   const resena={id:entero,lugarId:entero,puntuacion:estrellas,comentario:texto,visible:entero};
@@ -36,10 +40,8 @@ function documentar(spec) {
       recomendaciones:{type:'array',items:texto}
     })),
     GuiaAtractivoAdmin:obj({lugarId:entero,guia:ref('GuiaAtractivo')}),
-    LugarRevision:obj({
-      ...lugar,motivoRechazo:nulo(texto),propuestoPorId:nulo(entero),nombreProponente:nulo(texto),
-      mostrarCredito:{type:'integer',enum:[0,1]}
-    }),
+    LugarRevision:obj(lugarRevision),
+    LugarRevisionDetalle:obj({...lugarRevision,guia:ref('GuiaAtractivo')}),
     Distrito:obj({ubigeo:texto,nombre:texto}), Provincia:obj({ubigeo:texto,nombre:texto,distritos:list('Distrito')}),
     Categoria:obj({
       id:entero,nombre:texto,grupo:nulo({type:'string',enum:['LUGARES','OFERTAS']}),
@@ -65,11 +67,11 @@ function documentar(spec) {
     'GET /me':'Usuario','PATCH /me':'Usuario','GET /me/solicitudes':'Solicitud[]','POST /me/solicitudes':'Decision',
     'GET /ubicaciones/provincias':'Provincia[]','GET /categorias':'Categoria[]','GET /lugares':'Lugar[]','GET /lugares/{id}':'LugarDetalle',
     'GET /me/negocios':'LugarRevision[]','GET /me/negocios/{id}':'LugarRevision','POST /me/negocios':'LugarRevision','PUT /me/negocios/{id}':'LugarRevision',
-    'GET /me/propuestas-lugares':'LugarRevision[]','POST /me/propuestas-lugares':'LugarRevision',
-    'PUT /me/propuestas-lugares/{id}':'LugarRevision',
+    'GET /me/propuestas-lugares':'LugarRevision[]','POST /me/propuestas-lugares':'LugarRevisionDetalle',
+    'GET /me/propuestas-lugares/{id}':'LugarRevisionDetalle','PUT /me/propuestas-lugares/{id}':'LugarRevisionDetalle',
     'GET /admin/usuarios':'Usuario[]','PATCH /admin/usuarios/{id}/rol':'Rol','GET /admin/solicitudes':'SolicitudAdmin[]',
     'PATCH /admin/solicitudes/{id}':'Decision','POST /admin/categorias':'Categoria','PUT /admin/categorias/{id}':'Categoria',
-    'GET /admin/lugares':'LugarRevision[]','POST /admin/atractivos':'LugarRevision','PUT /admin/atractivos/{id}':'LugarRevision',
+    'GET /admin/lugares':'LugarRevision[]','POST /admin/atractivos':'LugarRevisionDetalle','PUT /admin/atractivos/{id}':'LugarRevisionDetalle',
     'GET /admin/atractivos/{id}/guia':'GuiaAtractivoAdmin','PATCH /admin/atractivos/{id}/guia':'GuiaAtractivoAdmin',
     'PATCH /admin/lugares/{id}/publicacion':'Publicacion','GET /admin/auditoria':'Auditoria[]',
     'GET /me/favoritos':'Lugar[]','GET /me/recomendaciones':'Lugar[]','GET /lugares/{id}/resenas':'ResenaPublica[]',

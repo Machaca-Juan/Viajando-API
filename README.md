@@ -121,3 +121,6 @@ Ejemplo de PATCH para una ficha de prueba
 ```
 
 La migración 007 crea las tablas de guías, actividades y recomendaciones. Los datos se pueden cargar en Swagger a medida que el equipo confirme la información de cada atractivo.
+
+
+Los formularios de atractivos pueden enviar un objeto opcional `guia` con los mismos datos al crear o editar una propuesta o una ficha de administrador. Si lo envían, la guía se guarda como parte de la ficha y reemplaza los datos anteriores. Si lo omiten, se conserva la guía previa. `guia: {}` retira la guía. La edición de una propuesta usa `GET /api/v1/me/propuestas-lugares/{id}` para volver a cargar los datos guardados. Esta ruta solo está disponible para el autor y los cambios vuelven a revisión antes de publicarse.

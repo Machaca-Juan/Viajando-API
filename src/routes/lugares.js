@@ -2,7 +2,7 @@ const {T,endpoint,fail,limit,pageFields,audit}=require('../http');
 const {rows,transaction}=require('../db');
 const {camposFoto,procesarFoto,guardarFoto}=require('../fotos');
 const {ubigeoProvincia,ubigeoDistrito,ubicacionFicha}=require('../ubicaciones');
-const {bodyGuia,leerGuia,consultarGuiaAdmin,actualizarGuia}=require('../guiasAtractivos');
+const {bodyGuia,leerGuia,guardarGuia,consultarGuiaAdmin,actualizarGuia}=require('../guiasAtractivos');
 const ADMIN='ADMINISTRADOR', RESPONSABLE='RESPONSABLE_NEGOCIO';
 const tipos=T.enum('ATRACTIVO','NEGOCIO');
 const grupos={LUGARES:'ATRACTIVO',OFERTAS:'NEGOCIO'};
@@ -22,7 +22,8 @@ const base={
 };
 const requeridos=['nombre','categoriaId','descripcion','direccion','latitud','longitud'];
 const camposLugar={
-  ...base,...camposFoto,distritoUbigeo:ubigeoDistrito,subtipo:T.enum(...subtiposLugar),fechaInicio:T.nullable(T.date),fechaFin:T.nullable(T.date)
+  ...base,...camposFoto,distritoUbigeo:ubigeoDistrito,subtipo:T.enum(...subtiposLugar),fechaInicio:T.nullable(T.date),fechaFin:T.nullable(T.date),
+  guia:{...bodyGuia,description:"Si se incluye, reemplaza la guía completa. Un objeto vacío la retira."}
 };
 const bodyLugar=T.obj(camposLugar,requeridos);
 const bodyPropuesta=T.obj({...camposLugar,mostrarCredito:T.bool()},requeridos);
@@ -72,6 +73,9 @@ async function uno(id,soloPublicado=true,db) {
   const [l]=await rows(seleccion+' WHERE l.id=?'+(soloPublicado?" AND l.estado='PUBLICADO'":''),[id],db);
   if(!l) fail(404,'Lugar no encontrado.');
   return l;
+}
+async function detalleConGuia(lugar,db) {
+  return {...lugar,guia:lugar.tipo==='ATRACTIVO'?await leerGuia(lugar.id,db):null};
 }
 function datosCatalogo(tipo,b,anterior={}) {
   const subtipo=b.subtipo ?? anterior.subtipo ?? (tipo==='NEGOCIO'?'SERVICIO':'ATRACTIVO_TURISTICO');
@@ -129,8 +133,10 @@ async function crear(tipo,b,dueno,actor,propuestoPorId=null) {
     const result=await rows('INSERT INTO lugares('+columnas.join(',')+') VALUES('+columnas.map(()=>'?').join(',')+')',
       [tipo,dueno,propuestoPorId,b.mostrarCredito===true,...catalogo,personalizada,datosOferta(tipo,b,catalogo[0]),...datos({...b,...ubicacion})],db);
     await guardarFoto(db,result.insertId,foto,b);
+    if(b.guia) await guardarGuia(result.insertId,b.guia,db,{reemplazar:true});
     await audit(db,actor,propuestoPorId===null?'CREAR_'+tipo:'PROPONER_LUGAR',result.insertId);
-    return uno(result.insertId,false,db);
+    const lugar=await uno(result.insertId,false,db);
+    return tipo==='ATRACTIVO'?detalleConGuia(lugar,db):lugar;
   });
 }
 async function editar(tipo,id,b,actor,propietario) {
@@ -147,8 +153,10 @@ async function editar(tipo,id,b,actor,propietario) {
       ",subtipo=?,fechaInicio=?,fechaFin=?,categoriaPersonalizada=?,modalidad=?,mostrarCredito=?,estado='PENDIENTE',motivoRechazo=NULL WHERE id=?",
       [...datos({...b,...ubicacion}),...catalogo,personalizada,datosOferta(tipo,b,catalogo[0],l),credito,id],db);
     await guardarFoto(db,id,foto,b);
+    if(b.guia) await guardarGuia(id,b.guia,db,{reemplazar:true});
     await audit(db,actor,'EDITAR_'+tipo,id);
-    return uno(id,false,db);
+    const lugar=await uno(id,false,db);
+    return tipo==='ATRACTIVO'?detalleConGuia(lugar,db):lugar;
   });
 }
 
@@ -216,7 +224,7 @@ endpoint('get','/lugares','Buscar catálogo y marcadores publicados',{query:{...
 });
 endpoint('get','/lugares/:id','Ficha pública del lugar y su guía',{},({params})=>transaction(async db=>{
   const lugar=await uno(params.id,true,db);
-  return {...lugar,guia:lugar.tipo==='ATRACTIVO'?await leerGuia(lugar.id,db):null};
+  return detalleConGuia(lugar,db);
 }));
 endpoint('get','/lugares/:id/foto','Foto del lugar publicado',{media:'image/jpeg'},async({params})=>{
   const [foto]=await rows("SELECT f.contenido FROM fotos_lugares f JOIN lugares l ON l.id=f.lugarId WHERE l.id=? AND l.estado='PUBLICADO'",[params.id]);
@@ -237,6 +245,12 @@ endpoint('put','/me/negocios/:id','Reemplazar ficha propia y enviarla a revisió
 
 endpoint('get','/me/propuestas-lugares','Consultar mis propuestas de lugares',{auth:true,query:pageFields},({user,filtros})=>
   rows(selectLugarRevision+" WHERE l.tipo='ATRACTIVO' AND l.propuestoPorId=? ORDER BY l.id DESC"+limit(filtros),[user.id]));
+endpoint('get','/me/propuestas-lugares/:id','Detalle de mi propuesta con la guía',{auth:true},({user,params})=>transaction(async db=>{
+  const [propuesta]=await rows(selectLugarRevision+" WHERE l.tipo='ATRACTIVO' AND l.id=? AND l.propuestoPorId=?",
+    [params.id,user.id],db);
+  if(!propuesta) fail(404,'Propuesta no disponible para esta cuenta.');
+  return detalleConGuia(propuesta,db);
+}));
 endpoint('post','/me/propuestas-lugares','Proponer un lugar para revisión',{auth:true,body:bodyPropuesta,foto:true,status:201},
   ({user,body})=>crear('ATRACTIVO',body,null,user.id,user.id));
 endpoint('put','/me/propuestas-lugares/:id','Corregir mi propuesta pendiente o rechazada',{auth:true,body:bodyPropuesta,foto:true},

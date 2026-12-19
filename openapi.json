@@ -768,6 +768,197 @@
           "mostrarCredito"
         ]
       },
+      "LugarRevisionDetalle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "categoriaId": {
+            "type": "integer"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "zona": {
+            "type": "string"
+          },
+          "latitud": {
+            "type": "number"
+          },
+          "longitud": {
+            "type": "number"
+          },
+          "distritoUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "distrito": {
+            "type": "string",
+            "nullable": true
+          },
+          "provinciaUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "provincia": {
+            "type": "string",
+            "nullable": true
+          },
+          "precioCentimos": {
+            "type": "integer",
+            "nullable": true
+          },
+          "unidadPrecio": {
+            "type": "string",
+            "nullable": true
+          },
+          "horario": {
+            "type": "string",
+            "nullable": true
+          },
+          "contacto": {
+            "type": "string",
+            "nullable": true
+          },
+          "fotoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "fotoRuta": {
+            "type": "string",
+            "nullable": true
+          },
+          "tieneFotoAdjunta": {
+            "type": "integer"
+          },
+          "modalidad": {
+            "type": "string",
+            "nullable": true
+          },
+          "responsableId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "estado": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "grupo": {
+            "type": "string",
+            "enum": [
+              "LUGARES",
+              "OFERTAS"
+            ]
+          },
+          "subtipo": {
+            "type": "string",
+            "enum": [
+              "ATRACTIVO_TURISTICO",
+              "FESTIVIDAD",
+              "SERVICIO",
+              "BIEN"
+            ]
+          },
+          "categoriaPersonalizada": {
+            "type": "string",
+            "nullable": true
+          },
+          "fechaInicio": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "fechaFin": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "propuestoPor": {
+            "type": "string",
+            "nullable": true
+          },
+          "promedio": {
+            "type": "number",
+            "nullable": true
+          },
+          "totalResenas": {
+            "type": "integer"
+          },
+          "motivoRechazo": {
+            "type": "string",
+            "nullable": true
+          },
+          "propuestoPorId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "nombreProponente": {
+            "type": "string",
+            "nullable": true
+          },
+          "mostrarCredito": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "guia": {
+            "$ref": "#/components/schemas/GuiaAtractivo"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "nombre",
+          "categoriaId",
+          "descripcion",
+          "direccion",
+          "zona",
+          "latitud",
+          "longitud",
+          "distritoUbigeo",
+          "distrito",
+          "provinciaUbigeo",
+          "provincia",
+          "precioCentimos",
+          "unidadPrecio",
+          "horario",
+          "contacto",
+          "fotoUrl",
+          "fotoRuta",
+          "tieneFotoAdjunta",
+          "modalidad",
+          "responsableId",
+          "estado",
+          "categoria",
+          "grupo",
+          "subtipo",
+          "categoriaPersonalizada",
+          "fechaInicio",
+          "fechaFin",
+          "propuestoPor",
+          "promedio",
+          "totalResenas",
+          "motivoRechazo",
+          "propuestoPorId",
+          "nombreProponente",
+          "mostrarCredito",
+          "guia"
+        ]
+      },
       "Distrito": {
         "type": "object",
         "properties": {
@@ -2754,6 +2945,113 @@
                     "format": "date",
                     "nullable": true
                   },
+                  "guia": {
+                    "type": "object",
+                    "properties": {
+                      "altitudMetros": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9000,
+                        "nullable": true
+                      },
+                      "temperaturaMinC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "temperaturaMaxC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "referenciaTemperatura": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "nullable": true
+                      },
+                      "mejorEpoca": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150,
+                        "nullable": true
+                      },
+                      "duracionVisitaMinutos": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "nullable": true
+                      },
+                      "comoLlegar": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000,
+                        "nullable": true
+                      },
+                      "accesibilidad": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600,
+                        "nullable": true
+                      },
+                      "reservasOPermisos": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "fuenteUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 800,
+                        "nullable": true
+                      },
+                      "actividades": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "titulo": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "descripcion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "nullable": true
+                            },
+                            "duracionMinutos": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1440,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "titulo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "recomendaciones": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "maxItems": 20
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "Si se incluye, reemplaza la guía completa. Un objeto vacío la retira."
+                  },
                   "mostrarCredito": {
                     "type": "boolean"
                   }
@@ -2777,7 +3075,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LugarRevision"
+                  "$ref": "#/components/schemas/LugarRevisionDetalle"
                 }
               }
             }
@@ -2796,6 +3094,51 @@
       }
     },
     "/me/propuestas-lugares/{id}": {
+      "get": {
+        "summary": "Detalle de mi propuesta con la guía",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LugarRevisionDetalle"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "summary": "Corregir mi propuesta pendiente o rechazada",
         "tags": [
@@ -2935,6 +3278,113 @@
                     "format": "date",
                     "nullable": true
                   },
+                  "guia": {
+                    "type": "object",
+                    "properties": {
+                      "altitudMetros": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9000,
+                        "nullable": true
+                      },
+                      "temperaturaMinC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "temperaturaMaxC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "referenciaTemperatura": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "nullable": true
+                      },
+                      "mejorEpoca": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150,
+                        "nullable": true
+                      },
+                      "duracionVisitaMinutos": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "nullable": true
+                      },
+                      "comoLlegar": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000,
+                        "nullable": true
+                      },
+                      "accesibilidad": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600,
+                        "nullable": true
+                      },
+                      "reservasOPermisos": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "fuenteUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 800,
+                        "nullable": true
+                      },
+                      "actividades": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "titulo": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "descripcion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "nullable": true
+                            },
+                            "duracionMinutos": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1440,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "titulo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "recomendaciones": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "maxItems": 20
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "Si se incluye, reemplaza la guía completa. Un objeto vacío la retira."
+                  },
                   "mostrarCredito": {
                     "type": "boolean"
                   }
@@ -2958,7 +3408,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LugarRevision"
+                  "$ref": "#/components/schemas/LugarRevisionDetalle"
                 }
               }
             }
@@ -3611,6 +4061,113 @@
                     "type": "string",
                     "format": "date",
                     "nullable": true
+                  },
+                  "guia": {
+                    "type": "object",
+                    "properties": {
+                      "altitudMetros": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9000,
+                        "nullable": true
+                      },
+                      "temperaturaMinC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "temperaturaMaxC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "referenciaTemperatura": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "nullable": true
+                      },
+                      "mejorEpoca": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150,
+                        "nullable": true
+                      },
+                      "duracionVisitaMinutos": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "nullable": true
+                      },
+                      "comoLlegar": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000,
+                        "nullable": true
+                      },
+                      "accesibilidad": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600,
+                        "nullable": true
+                      },
+                      "reservasOPermisos": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "fuenteUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 800,
+                        "nullable": true
+                      },
+                      "actividades": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "titulo": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "descripcion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "nullable": true
+                            },
+                            "duracionMinutos": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1440,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "titulo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "recomendaciones": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "maxItems": 20
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "Si se incluye, reemplaza la guía completa. Un objeto vacío la retira."
                   }
                 },
                 "required": [
@@ -3632,7 +4189,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LugarRevision"
+                  "$ref": "#/components/schemas/LugarRevisionDetalle"
                 }
               }
             }
@@ -3790,6 +4347,113 @@
                     "type": "string",
                     "format": "date",
                     "nullable": true
+                  },
+                  "guia": {
+                    "type": "object",
+                    "properties": {
+                      "altitudMetros": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9000,
+                        "nullable": true
+                      },
+                      "temperaturaMinC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "temperaturaMaxC": {
+                        "type": "integer",
+                        "minimum": -80,
+                        "maximum": 60,
+                        "nullable": true
+                      },
+                      "referenciaTemperatura": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "nullable": true
+                      },
+                      "mejorEpoca": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150,
+                        "nullable": true
+                      },
+                      "duracionVisitaMinutos": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "nullable": true
+                      },
+                      "comoLlegar": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000,
+                        "nullable": true
+                      },
+                      "accesibilidad": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600,
+                        "nullable": true
+                      },
+                      "reservasOPermisos": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "fuenteUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 800,
+                        "nullable": true
+                      },
+                      "actividades": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "titulo": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "descripcion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "nullable": true
+                            },
+                            "duracionMinutos": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1440,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "titulo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "recomendaciones": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "maxItems": 20
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "description": "Si se incluye, reemplaza la guía completa. Un objeto vacío la retira."
                   }
                 },
                 "required": [
@@ -3811,7 +4475,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LugarRevision"
+                  "$ref": "#/components/schemas/LugarRevisionDetalle"
                 }
               }
             }
