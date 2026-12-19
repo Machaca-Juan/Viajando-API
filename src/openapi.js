@@ -49,6 +49,14 @@ function documentar(spec) {
     }), Decision:obj({id:entero,estado:texto}),
     Publicacion:obj({id:entero,estado:texto,motivoRechazo:nulo(texto)}),
     Rol:obj({id:entero,rol:texto}), Solicitud:obj(solicitud), SolicitudAdmin:obj({...solicitud,usuarioId:entero,nombre:texto,correo:texto}),
+    BorradorNegocio:obj({borrador:nulo({
+      type:'object',required:['solicitudId','nombre','contacto'],
+      properties:{
+        solicitudId:entero,nombre:texto,contacto:texto,subtipo:{type:'string',enum:['BIEN','SERVICIO']},
+        categoriaId:entero,categoriaNombre:texto,categoriaPersonalizada:texto,distritoUbigeo:texto,
+        provinciaUbigeo:texto,distrito:texto,provincia:texto,tipoAnterior:texto,distritoAnterior:texto
+      }
+    })}),
     Auditoria:obj({id:entero,actorId:entero,accion:texto,recursoId:entero,fecha:texto}),
     Resena:obj(resena),ResenaAdmin:obj({...resena,usuarioId:entero}),
     ResenaPublica:obj({id:entero,autor:texto,puntuacion:estrellas,comentario:texto}),
@@ -67,6 +75,7 @@ function documentar(spec) {
     'GET /me':'Usuario','PATCH /me':'Usuario','GET /me/solicitudes':'Solicitud[]','POST /me/solicitudes':'Decision',
     'GET /ubicaciones/provincias':'Provincia[]','GET /categorias':'Categoria[]','GET /lugares':'Lugar[]','GET /lugares/{id}':'LugarDetalle',
     'GET /me/negocios':'LugarRevision[]','GET /me/negocios/{id}':'LugarRevision','POST /me/negocios':'LugarRevision','PUT /me/negocios/{id}':'LugarRevision',
+    'GET /me/borrador-negocio':'BorradorNegocio',
     'GET /me/propuestas-lugares':'LugarRevision[]','POST /me/propuestas-lugares':'LugarRevisionDetalle',
     'GET /me/propuestas-lugares/{id}':'LugarRevisionDetalle','PUT /me/propuestas-lugares/{id}':'LugarRevisionDetalle',
     'GET /admin/usuarios':'Usuario[]','PATCH /admin/usuarios/{id}/rol':'Rol','GET /admin/solicitudes':'SolicitudAdmin[]',

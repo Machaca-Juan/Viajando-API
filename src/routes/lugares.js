@@ -3,6 +3,7 @@ const {rows,transaction}=require('../db');
 const {camposFoto,procesarFoto,guardarFoto}=require('../fotos');
 const {ubigeoProvincia,ubigeoDistrito,ubicacionFicha}=require('../ubicaciones');
 const {bodyGuia,leerGuia,guardarGuia,consultarGuiaAdmin,actualizarGuia}=require('../guiasAtractivos');
+const {borradorAprobado}=require('../borradoresNegocio');
 const ADMIN='ADMINISTRADOR', RESPONSABLE='RESPONSABLE_NEGOCIO';
 const tipos=T.enum('ATRACTIVO','NEGOCIO');
 const grupos={LUGARES:'ATRACTIVO',OFERTAS:'NEGOCIO'};
@@ -126,12 +127,22 @@ async function crear(tipo,b,dueno,actor,propuestoPorId=null) {
       const [actual]=await rows('SELECT rol FROM usuarios WHERE id=? FOR UPDATE',[dueno],db);
       if(actual?.rol!==RESPONSABLE) fail(403,'La cuenta requiere el rol de responsable.');
     }
+    let borrador;
+    if(b.solicitudId!=null){
+      const [anterior]=await rows(`SELECT b.negocioId FROM borradores_negocio b JOIN solicitudes s ON s.id=b.solicitudId
+        WHERE s.id=? AND s.usuarioId=? AND s.estado='APROBADA'`,[b.solicitudId,dueno],db);
+      if(anterior?.negocioId!=null) return uno(anterior.negocioId,false,db);
+      borrador=await borradorAprobado(dueno,db);
+      if(borrador?.solicitudId!==b.solicitudId) fail(404,'Borrador no disponible para esta cuenta.');
+    }
     const catalogo=datosCatalogo(tipo,b);
     const personalizada=await categoriaPersonalizada(tipo,b,catalogo[0],db);
     const ubicacion=await ubicacionFicha(b,db);
     const columnas=['tipo','responsableId','propuestoPorId','mostrarCredito','subtipo','fechaInicio','fechaFin','categoriaPersonalizada','modalidad',...campos];
     const result=await rows('INSERT INTO lugares('+columnas.join(',')+') VALUES('+columnas.map(()=>'?').join(',')+')',
       [tipo,dueno,propuestoPorId,b.mostrarCredito===true,...catalogo,personalizada,datosOferta(tipo,b,catalogo[0]),...datos({...b,...ubicacion})],db);
+    if(borrador) await rows(`INSERT INTO borradores_negocio(solicitudId,datos,negocioId) VALUES(?,?,?)
+      ON DUPLICATE KEY UPDATE negocioId=?`,[b.solicitudId,JSON.stringify(borrador),result.insertId,result.insertId],db);
     await guardarFoto(db,result.insertId,foto,b);
     if(b.guia) await guardarGuia(result.insertId,b.guia,db,{reemplazar:true});
     await audit(db,actor,propuestoPorId===null?'CREAR_'+tipo:'PROPONER_LUGAR',result.insertId);
@@ -233,12 +244,15 @@ endpoint('get','/lugares/:id/foto','Foto del lugar publicado',{media:'image/jpeg
 });
 endpoint('get','/me/negocios','Mis negocios y su estado',{auth:RESPONSABLE,query:pageFields},({user,filtros})=>
   rows(selectLugarRevision+" WHERE l.tipo='NEGOCIO' AND l.responsableId=? ORDER BY l.nombre,l.id"+limit(filtros),[user.id]));
+endpoint('get','/me/borrador-negocio','Consultar el borrador de mi solicitud aprobada',{auth:RESPONSABLE},
+ async({user})=>({borrador:await borradorAprobado(user.id)}));
 endpoint('get','/me/negocios/:id','Leer ficha propia para editar',{auth:RESPONSABLE},async({user,params})=>{
   const [negocio]=await rows(selectLugarRevision+" WHERE l.tipo='NEGOCIO' AND l.id=? AND l.responsableId=?",[params.id,user.id]);
   if(!negocio) fail(404,'Negocio no disponible para esta cuenta.');
   return negocio;
 });
-endpoint('post','/me/negocios','Crear negocio propio pendiente de publicación',{auth:RESPONSABLE,body:bodyNegocio,foto:true,status:201},
+endpoint('post','/me/negocios','Crear negocio propio pendiente de publicación',{auth:RESPONSABLE,
+  body:T.obj({...bodyNegocio.properties,solicitudId:T.int()},bodyNegocio.required),foto:true,status:201},
  ({user,body})=>crear('NEGOCIO',body,user.id,user.id));
 endpoint('put','/me/negocios/:id','Reemplazar ficha propia y enviarla a revisión',{auth:RESPONSABLE,body:bodyNegocio,foto:true},
  ({user,body,params})=>editar('NEGOCIO',params.id,body,user.id,'responsableId'));

@@ -3,6 +3,7 @@ const jwt=require('jsonwebtoken');
 const {T,endpoint,fail}=require('../http');
 const {rows,transaction}=require('../db');
 const {encode,matches,hashCode,recovery}=require('../credentials');
+const {bodyDatosNegocio,prepararSolicitudNegocio}=require('../borradoresNegocio');
 
 const login=T.obj({correo:T.email,contrasena:T.password});
 endpoint('post','/auth/registro','Registrar una cuenta de usuario',{status:201,
@@ -44,13 +45,17 @@ endpoint('patch','/me','Cambiar mi nombre',{auth:true,body:T.obj({nombre:T.text(
   await rows('UPDATE usuarios SET nombre=? WHERE id=?',[body.nombre,user.id]);
   return {id:user.id,nombre:body.nombre,correo:user.correo,rol:user.rol};
 });
-endpoint('post','/me/solicitudes','Solicitar el rol de responsable',{auth:'USUARIO',status:201,body:T.obj({motivo:T.text(600,5)})},
+endpoint('post','/me/solicitudes','Solicitar el rol de responsable',{auth:'USUARIO',status:201,
+  body:T.obj({motivo:T.text(600,5),datosNegocio:bodyDatosNegocio},[])},
  async({user,body})=>transaction(async db=>{
   const [u]=await rows('SELECT rol FROM usuarios WHERE id=? FOR UPDATE',[user.id],db);
   if(u.rol!=='USUARIO') fail(409,'La cuenta ya tiene otro rol.');
   const prev=await rows("SELECT id FROM solicitudes WHERE usuarioId=? AND estado='PENDIENTE'",[user.id],db);
   if(prev.length) fail(409,'Ya hay una solicitud pendiente.');
-  const r=await rows('INSERT INTO solicitudes(usuarioId,motivo) VALUES(?,?)',[user.id,body.motivo],db);
+  if(!body.datosNegocio && !body.motivo) fail(400,'Completa los datos del negocio.');
+  const preparada=body.datosNegocio?await prepararSolicitudNegocio(body.datosNegocio,db):null;
+  const r=await rows('INSERT INTO solicitudes(usuarioId,motivo) VALUES(?,?)',[user.id,preparada?.motivo??body.motivo],db);
+  if(preparada) await rows('INSERT INTO borradores_negocio(solicitudId,datos) VALUES(?,?)',[r.insertId,JSON.stringify(preparada.datos)],db);
   return {id:r.insertId,estado:'PENDIENTE'};
 }));
 endpoint('get','/me/solicitudes','Ver mis solicitudes',{auth:true},({user})=>
