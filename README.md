@@ -89,3 +89,35 @@ Las pruebas ejercitan el registro, las sesiones, la aprobación del responsable,
 - `GET /api/v1/ubicaciones/provincias` devuelve las 13 provincias de Puno y sus 110 distritos. Los códigos y nombres provienen del [listado UBIGEO del INEI](https://www.datosabiertos.gob.pe/dataset/datos-de-registros-de-nacidos-vivos/resource/573f433b-0d44-46e2-932e-14abb9757860).
 - Envía `distritoUbigeo` al crear o actualizar una ficha. La API obtiene la provincia desde el distrito y conserva latitud y longitud como coordenadas independientes. `zona` permite añadir un sector o referencia. Si se omite y hay un distrito, la API usa el nombre de este. Las fichas antiguas conservan sus datos.
 - En `GET /api/v1/lugares` se pueden combinar `provinciaUbigeo`, `distritoUbigeo`, `subtipo` y `puntuacionMinima`. En ofertas se admite `precioMinCentimos`, `precioMaxCentimos` y `unidadPrecio`. Para fiestas y eventos, `fechaDesde` y `fechaHasta` devuelven fichas cuyo evento se cruza con ese intervalo.
+
+
+## Guía de atractivos turísticos
+
+El detalle público `GET /api/v1/lugares/{id}` incluye `guia`. Si falta completar la guía, el valor es `null`. El listado del catálogo mantiene su respuesta habitual.
+
+| Dato | Contenido |
+| --- | --- |
+| `actividades` | Lista ordenada de actividades. Cada una tiene `titulo` y puede incluir `descripcion` y `duracionMinutos`. |
+| `recomendaciones` | Lista ordenada de consejos para preparar la visita. |
+| `altitudMetros` | Altitud en metros sobre el nivel del mar. |
+| `temperaturaMinC`, `temperaturaMaxC`, `referenciaTemperatura` | Rango orientativo en grados Celsius y el contexto del dato, como una temporada o un horario. |
+| `mejorEpoca`, `duracionVisitaMinutos` | Época y duración sugeridas para la visita. |
+| `comoLlegar`, `accesibilidad`, `reservasOPermisos` | Información de acceso, accesibilidad y requisitos de entrada. |
+| `fuenteUrl`, `actualizadoEn` | Enlace HTTPS opcional de referencia y fecha de la última edición en UTC. |
+
+Un administrador puede consultar y actualizar la guía en `GET /api/v1/admin/atractivos/{id}/guia` y `PATCH /api/v1/admin/atractivos/{id}/guia`. El PATCH conserva los campos omitidos. Si se envía una lista, se reemplaza completa y se conserva el orden enviado. Una lista vacía elimina sus elementos y `null` limpia un campo individual.
+
+Ejemplo de PATCH para una ficha de prueba
+
+```json
+{
+  "actividades": [
+    { "titulo": "Recorrer el sendero", "duracionMinutos": 40 },
+    { "titulo": "Visitar el mirador" }
+  ],
+  "recomendaciones": ["Consultar el horario de ingreso antes de salir."],
+  "duracionVisitaMinutos": 90
+}
+```
+
+La migración 007 crea las tablas de guías, actividades y recomendaciones. Los datos se pueden cargar en Swagger a medida que el equipo confirme la información de cada atractivo.
