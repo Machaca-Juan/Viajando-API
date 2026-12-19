@@ -13,7 +13,8 @@ function documentar(spec) {
     latitud:numero,longitud:numero,precioCentimos:nulo(entero),unidadPrecio:nulo(texto),horario:nulo(texto),
     contacto:nulo(texto),fotoUrl:nulo(texto),responsableId:nulo(entero),estado:texto,categoria:texto,
     grupo:{type:'string',enum:['LUGARES','OFERTAS']},
-    subtipo:{type:'string',enum:['ATRACTIVO_TURISTICO','FESTIVIDAD','EVENTO_CULTURAL','SERVICIO','BIEN']},
+    subtipo:{type:'string',enum:['ATRACTIVO_TURISTICO','FESTIVIDAD','SERVICIO','BIEN']},
+    categoriaPersonalizada:nulo(texto),
     fechaInicio:nulo(fecha),fechaFin:nulo(fecha),propuestoPor:nulo(texto),
     promedio:nulo(numero),totalResenas:entero};
   const viaje={id:entero,nombre:texto,fechaInicio:fecha,dias:entero,presupuestoCentimos:entero};
@@ -27,7 +28,10 @@ function documentar(spec) {
       ...lugar,motivoRechazo:nulo(texto),propuestoPorId:nulo(entero),nombreProponente:nulo(texto),
       mostrarCredito:{type:'integer',enum:[0,1]}
     }),
-    Categoria:obj({id:entero,nombre:texto}), Decision:obj({id:entero,estado:texto}),
+    Categoria:obj({
+      id:entero,nombre:texto,grupo:nulo({type:'string',enum:['LUGARES','OFERTAS']}),
+      permitePersonalizada:{type:'integer',enum:[0,1]}
+    }), Decision:obj({id:entero,estado:texto}),
     Publicacion:obj({id:entero,estado:texto,motivoRechazo:nulo(texto)}),
     Rol:obj({id:entero,rol:texto}), Solicitud:obj(solicitud), SolicitudAdmin:obj({...solicitud,usuarioId:entero,nombre:texto,correo:texto}),
     Auditoria:obj({id:entero,actorId:entero,accion:texto,recursoId:entero,fecha:texto}),

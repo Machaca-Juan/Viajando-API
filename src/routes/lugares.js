@@ -3,9 +3,11 @@ const {rows,transaction}=require('../db');
 const ADMIN='ADMINISTRADOR', RESPONSABLE='RESPONSABLE_NEGOCIO';
 const tipos=T.enum('ATRACTIVO','NEGOCIO');
 const grupos={LUGARES:'ATRACTIVO',OFERTAS:'NEGOCIO'};
+const grupoCategoria=T.enum(...Object.keys(grupos));
+const tablasCategorias={LUGARES:'categorias_lugares',OFERTAS:'categorias_ofertas'};
 const subtiposLugar=['ATRACTIVO_TURISTICO','FESTIVIDAD','EVENTO_CULTURAL'];
 const subtiposOferta=['SERVICIO','BIEN'];
-const filtrosCatalogo={grupo:T.enum(...Object.keys(grupos)),subtipo:T.enum(...subtiposLugar,...subtiposOferta)};
+const filtrosCatalogo={grupo:grupoCategoria,subtipo:T.enum(...subtiposLugar,...subtiposOferta)};
 const estados=T.enum('PENDIENTE','PUBLICADO','RECHAZADO');
 const base={
   nombre:T.text(140),categoriaId:T.int(),descripcion:T.text(2000),
@@ -20,7 +22,8 @@ const camposLugar={
 const bodyLugar=T.obj(camposLugar,requeridos);
 const bodyPropuesta=T.obj({...camposLugar,mostrarCredito:T.bool()},requeridos);
 const bodyNegocio=T.obj({
-  ...base,subtipo:T.enum(...subtiposOferta),horario:T.text(200),contacto:T.text(150)
+  ...base,subtipo:T.enum(...subtiposOferta),horario:T.text(200),contacto:T.text(150),
+  categoriaPersonalizada:T.nullable(T.text(80))
 },[...requeridos,'horario','contacto']);
 const bodyPublicacion=T.obj({estado:estados,motivoRechazo:T.text(500,5)},['estado']);
 function datos(b) {
@@ -28,17 +31,21 @@ function datos(b) {
   return Object.keys(base).map(k=>b[k]??null);
 }
 const campos=Object.keys(base);
-const subtipoLugarSQL="COALESCE(l.subtipo,CASE l.tipo WHEN 'NEGOCIO' THEN 'SERVICIO' ELSE 'ATRACTIVO_TURISTICO' END)";
+const subtipoLugarSQL="CASE WHEN l.subtipo='EVENTO_CULTURAL' THEN 'FESTIVIDAD' WHEN l.subtipo IS NOT NULL THEN l.subtipo WHEN l.tipo='NEGOCIO' THEN 'SERVICIO' ELSE 'ATRACTIVO_TURISTICO' END";
 function seleccionLugar(incluirMotivo = false) {
   return `SELECT l.id,l.tipo,l.responsableId,l.estado,${campos.map(campo=>`l.${campo}`).join(',')},
   CASE l.tipo WHEN 'NEGOCIO' THEN 'OFERTAS' ELSE 'LUGARES' END AS grupo,
   ${subtipoLugarSQL} AS subtipo,l.fechaInicio,l.fechaFin,
   CASE WHEN l.tipo='ATRACTIVO' AND l.propuestoPorId IS NULL THEN 'Equipo Viajando'
        WHEN l.mostrarCredito=1 THEN proponente.nombre END AS propuestoPor,
-  ${incluirMotivo ? 'l.motivoRechazo,l.propuestoPorId,proponente.nombre AS nombreProponente,l.mostrarCredito,' : ''} c.nombre AS categoria,
+  ${incluirMotivo ? 'l.motivoRechazo,l.propuestoPorId,proponente.nombre AS nombreProponente,l.mostrarCredito,' : ''}
+  COALESCE(l.categoriaPersonalizada,cl.nombre,co.nombre,c.nombre) AS categoria,l.categoriaPersonalizada,
   (SELECT ROUND(AVG(r.puntuacion),1) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1) AS promedio,
   (SELECT COUNT(*) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1) AS totalResenas
-  FROM lugares l JOIN categorias c ON c.id=l.categoriaId LEFT JOIN usuarios proponente ON proponente.id=l.propuestoPorId`;
+  FROM lugares l JOIN categorias c ON c.id=l.categoriaId
+  LEFT JOIN categorias_lugares cl ON l.tipo='ATRACTIVO' AND cl.categoriaId=c.id
+  LEFT JOIN categorias_ofertas co ON l.tipo='NEGOCIO' AND co.categoriaId=c.id
+  LEFT JOIN usuarios proponente ON proponente.id=l.propuestoPorId`;
 }
 const selectLugar=seleccionLugar();
 const selectLugarRevision=seleccionLugar(true);
@@ -54,10 +61,24 @@ function datosCatalogo(tipo,b,anterior={}) {
     const inicio=Object.hasOwn(b,'fechaInicio')?b.fechaInicio:(anterior.fechaInicio??null);
     const fin=Object.hasOwn(b,'fechaFin')?b.fechaFin:(anterior.fechaFin??null);
     if(fin && (!inicio || fin<inicio)) fail(400,'La fecha final requiere una fecha inicial y no puede ser anterior.');
-    return [subtipo,inicio,fin];
+    return ['FESTIVIDAD',inicio,fin];
   }
   if(b.fechaInicio || b.fechaFin) fail(400,'Las fechas se aplican a festividades y eventos culturales.');
   return [subtipo,null,null];
+}
+async function categoriaPersonalizada(tipo,b,db,anterior) {
+  const oferta=tipo==='NEGOCIO';
+  const tabla=oferta?tablasCategorias.OFERTAS:tablasCategorias.LUGARES;
+  const [categoria]=await rows(
+    'SELECT '+(oferta?'permitePersonalizada':'0 AS permitePersonalizada')+' FROM '+tabla+' WHERE categoriaId=?',
+    [b.categoriaId],db
+  );
+  if(!categoria) fail(400,oferta?'Elige una categoría de bienes y servicios.':'Elige una categoría de lugares turísticos.');
+  const personalizada=b.categoriaPersonalizada ??
+    (anterior?.categoriaId===b.categoriaId ? anterior.categoriaPersonalizada : null);
+  if(categoria.permitePersonalizada && !personalizada) fail(400,'Describe qué bien o servicio ofreces.');
+  if(!categoria.permitePersonalizada && personalizada) fail(400,'La categoría escrita se usa al seleccionar Otro.');
+  return personalizada??null;
 }
 async function crear(tipo,b,dueno,actor,propuestoPorId=null) {
   return transaction(async db=>{
@@ -65,22 +86,24 @@ async function crear(tipo,b,dueno,actor,propuestoPorId=null) {
       const [actual]=await rows('SELECT rol FROM usuarios WHERE id=? FOR UPDATE',[dueno],db);
       if(actual?.rol!==RESPONSABLE) fail(403,'La cuenta requiere el rol de responsable.');
     }
-    const columnas=['tipo','responsableId','propuestoPorId','mostrarCredito','subtipo','fechaInicio','fechaFin',...campos];
+    const personalizada=await categoriaPersonalizada(tipo,b,db);
+    const columnas=['tipo','responsableId','propuestoPorId','mostrarCredito','subtipo','fechaInicio','fechaFin','categoriaPersonalizada',...campos];
     const result=await rows('INSERT INTO lugares('+columnas.join(',')+') VALUES('+columnas.map(()=>'?').join(',')+')',
-      [tipo,dueno,propuestoPorId,b.mostrarCredito===true,...datosCatalogo(tipo,b),...datos(b)],db);
+      [tipo,dueno,propuestoPorId,b.mostrarCredito===true,...datosCatalogo(tipo,b),personalizada,...datos(b)],db);
     await audit(db,actor,propuestoPorId===null?'CREAR_'+tipo:'PROPONER_LUGAR',result.insertId);
     return uno(result.insertId,false,db);
   });
 }
 async function editar(tipo,id,b,actor,propietario) {
   return transaction(async db=>{
-    const [l]=await rows('SELECT responsableId,propuestoPorId,mostrarCredito,tipo,estado,subtipo,fechaInicio,fechaFin FROM lugares WHERE id=? FOR UPDATE',[id],db);
+    const [l]=await rows('SELECT responsableId,propuestoPorId,mostrarCredito,tipo,estado,subtipo,fechaInicio,fechaFin,categoriaId,categoriaPersonalizada FROM lugares WHERE id=? FOR UPDATE',[id],db);
     if(!l || l.tipo!==tipo || (propietario && l[propietario]!==actor)) fail(404,'Lugar no disponible para esta cuenta.');
     if(propietario==='propuestoPorId' && l.estado==='PUBLICADO') fail(409,'La propuesta ya fue publicada.');
     const credito=b.mostrarCredito??l.mostrarCredito;
+    const personalizada=await categoriaPersonalizada(tipo,b,db,l);
     await rows('UPDATE lugares SET '+campos.map(k=>k+'=?').join(',')+
-      ",subtipo=?,fechaInicio=?,fechaFin=?,mostrarCredito=?,estado='PENDIENTE',motivoRechazo=NULL WHERE id=?",
-      [...datos(b),...datosCatalogo(tipo,b,l),credito,id],db);
+      ",subtipo=?,fechaInicio=?,fechaFin=?,categoriaPersonalizada=?,mostrarCredito=?,estado='PENDIENTE',motivoRechazo=NULL WHERE id=?",
+      [...datos(b),...datosCatalogo(tipo,b,l),personalizada,credito,id],db);
     await audit(db,actor,'EDITAR_'+tipo,id);
     return uno(id,false,db);
   });
@@ -88,16 +111,25 @@ async function editar(tipo,id,b,actor,propietario) {
 
 function filtrarCatalogo(q,cond,args) {
   if(q.grupo!==undefined){cond.push('l.tipo=?');args.push(grupos[q.grupo]);}
-  if(q.subtipo!==undefined){cond.push(subtipoLugarSQL+'=?');args.push(q.subtipo);}
+  if(q.subtipo!==undefined){cond.push(subtipoLugarSQL+'=?');args.push(q.subtipo==='EVENTO_CULTURAL'?'FESTIVIDAD':q.subtipo);}
 }
 
-endpoint('get','/categorias','Listar categorías',{},()=>rows('SELECT id,nombre FROM categorias ORDER BY nombre'));
+endpoint('get','/categorias','Listar categorías por grupo',{query:{grupo:grupoCategoria}},({filtros:{grupo}})=>{
+  if(grupo==='LUGARES') return rows("SELECT categoriaId AS id,nombre,'LUGARES' AS grupo,0 AS permitePersonalizada FROM categorias_lugares ORDER BY orden,nombre");
+  if(grupo==='OFERTAS') return rows("SELECT categoriaId AS id,nombre,'OFERTAS' AS grupo,permitePersonalizada FROM categorias_ofertas ORDER BY orden,nombre");
+  return rows(`SELECT c.id,COALESCE(cl.nombre,co.nombre,c.nombre) AS nombre,
+    CASE WHEN cl.categoriaId IS NOT NULL THEN 'LUGARES' WHEN co.categoriaId IS NOT NULL THEN 'OFERTAS' END AS grupo,
+    0 AS permitePersonalizada
+    FROM categorias c LEFT JOIN categorias_lugares cl ON cl.categoriaId=c.id
+    LEFT JOIN categorias_ofertas co ON co.categoriaId=c.id
+    WHERE COALESCE(co.permitePersonalizada,0)=0 ORDER BY nombre`);
+});
 endpoint('get','/lugares','Buscar catálogo y marcadores publicados',{query:{...pageFields,...filtrosCatalogo,q:T.text(140),tipo:tipos,
   categoriaId:T.int(),zona:T.text(100),sur:T.num(-90,90),norte:T.num(-90,90),oeste:T.num(-180,180),este:T.num(-180,180)}},({filtros:q})=>{
   const cond=["l.estado='PUBLICADO'"],args=[];
   filtrarCatalogo(q,cond,args);
   for(const k of ['tipo','categoriaId','zona']) if(q[k]!==undefined){cond.push('l.'+k+'=?');args.push(q[k]);}
-  if(q.q){cond.push('LOCATE(?,l.nombre)>0');args.push(q.q);}
+  if(q.q){cond.push('(LOCATE(?,l.nombre)>0 OR LOCATE(?,l.categoriaPersonalizada)>0)');args.push(q.q,q.q);}
   const box=[q.sur,q.norte,q.oeste,q.este];
   if(box.some(v=>v!==undefined)){
     if(box.some(v=>v===undefined)||q.sur>q.norte||q.oeste>q.este) fail(400,'Indica un rectángulo válido (sur,norte,oeste,este).');
@@ -155,16 +187,23 @@ endpoint('patch','/admin/solicitudes/:id','Resolver solicitud y asignar rol',{au
   await audit(db,user.id,'SOLICITUD_'+body.estado,params.id);
   return {id:params.id,estado:body.estado};
 }));
-endpoint('post','/admin/categorias','Crear categoría',{auth:ADMIN,status:201,body:T.obj({nombre:T.text(80)})},
+endpoint('post','/admin/categorias','Crear categoría',{auth:ADMIN,status:201,body:T.obj({nombre:T.text(80),grupo:grupoCategoria},['nombre'])},
  async({user,body})=>transaction(async db=>{
+  const grupo=body.grupo??'LUGARES';
   const r=await rows('INSERT INTO categorias(nombre) VALUES(?)',[body.nombre],db);
-  await audit(db,user.id,'CREAR_CATEGORIA',r.insertId);return {id:r.insertId,...body};
+  await rows('INSERT INTO '+tablasCategorias[grupo]+'(categoriaId,nombre) VALUES(?,?)',[r.insertId,body.nombre],db);
+  await audit(db,user.id,'CREAR_CATEGORIA',r.insertId);
+  return {id:r.insertId,nombre:body.nombre,grupo,permitePersonalizada:0};
 }));
 endpoint('put','/admin/categorias/:id','Renombrar categoría',{auth:ADMIN,body:T.obj({nombre:T.text(80)})},
  async({user,body,params})=>transaction(async db=>{
   const r=await rows('UPDATE categorias SET nombre=? WHERE id=?',[body.nombre,params.id],db);
   if(!r.affectedRows) fail(404,'Categoría no encontrada.');
-  await audit(db,user.id,'EDITAR_CATEGORIA',params.id);return {id:params.id,...body};
+  const [oferta]=await rows('SELECT permitePersonalizada FROM categorias_ofertas WHERE categoriaId=?',[params.id],db);
+  const lugar=await rows('UPDATE categorias_lugares SET nombre=? WHERE categoriaId=?',[body.nombre,params.id],db);
+  if(oferta) await rows('UPDATE categorias_ofertas SET nombre=? WHERE categoriaId=?',[body.nombre,params.id],db);
+  await audit(db,user.id,'EDITAR_CATEGORIA',params.id);
+  return {id:params.id,nombre:body.nombre,grupo:oferta?'OFERTAS':lugar.affectedRows?'LUGARES':null,permitePersonalizada:oferta?.permitePersonalizada??0};
 }));
 endpoint('get','/admin/lugares','Catálogo para revisión',{auth:ADMIN,query:{...pageFields,...filtrosCatalogo,estado:estados}},({filtros:q})=>{
   const cond=[],args=[];

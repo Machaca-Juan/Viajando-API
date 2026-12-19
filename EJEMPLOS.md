@@ -14,7 +14,7 @@ Conserva el codigoRecuperacion de la respuesta. Inicia sesión mediante **POST /
 
 Como Ana, **POST /me/solicitudes** con `{"motivo":"Soy responsable de Café del Puerto y quiero registrar mi negocio."}`. Como administrador, abre GET /admin/solicitudes y **PATCH /admin/solicitudes/{id}** con `{"estado":"APROBADA"}`. La decisión y el cambio de rol son atómicos. Vuelve a usar el token de Ana y consulta GET /me para actualizar el rol en Android.
 
-**POST /me/negocios** con el token de Ana. Toma primero un categoriaId real de GET /categorias:
+**POST /me/negocios** con el token de Ana. Toma primero un categoriaId real de **GET /categorias?grupo=OFERTAS**:
 
 ```json
 {
@@ -35,6 +35,8 @@ Como Ana, **POST /me/solicitudes** con `{"motivo":"Soy responsable de Café del 
 
 El resultado incluye id, responsableId y estado PENDIENTE. Usa `BIEN` para una oferta de productos o `SERVICIO` para una de atención, comida u hospedaje. Las fichas previas y las nuevas sin subtipo se muestran como `SERVICIO`. Agrega fotoUrl si tienes una imagen accesible por HTTPS. El precio y su unidad se pueden omitir juntos. Al editar usa GET /me/negocios/{id} para precargar la app y PUT a la misma ruta con los campos editables completos.
 
+Si seleccionas **Otro**, usa el ID de la categoría con `permitePersonalizada: 1` y envía `categoriaPersonalizada` con lo que ofreces. Por ejemplo, «Guarda de equipaje». La ficha muestra ese texto y conserva el ID de Otro para los filtros del catálogo.
+
 **Publicar:** como administrador, PATCH /admin/lugares/{id}/publicacion con `{"estado":"PUBLICADO"}`. Verifica que un segundo responsable no pueda editar el negocio del primero. La asignación de una ficha nueva proviene de la identidad del token.
 
 **Rechazar:** usa la misma ruta con `{"estado":"RECHAZADO","motivoRechazo":"Actualiza el horario del local."}`. El responsable verá el motivo en GET /me/negocios. Al editar y reenviar la ficha con PUT /me/negocios/{id}, vuelve a estado PENDIENTE y se limpia el motivo anterior. El catálogo público solo devuelve fichas publicadas. En Railway, la migración `002_motivo_rechazo.sql` debe aplicarse antes de usar este flujo.
@@ -43,7 +45,7 @@ El resultado incluye id, responsableId y estado PENDIENTE. Usa `BIEN` para una o
 
 | Vista | Catálogo publicado | Subtipos |
 | --- | --- | --- |
-| Lugares | `GET /lugares?grupo=LUGARES` | `ATRACTIVO_TURISTICO`, `FESTIVIDAD`, `EVENTO_CULTURAL` |
+| Lugares turísticos | `GET /lugares?grupo=LUGARES` | `ATRACTIVO_TURISTICO`, `FESTIVIDAD` (Fiestas y eventos) |
 | Ofertas | `GET /lugares?grupo=OFERTAS` | `SERVICIO`, `BIEN` |
 
 - Combina `grupo` con `subtipo`, `categoriaId`, búsqueda `q` o `zona`. Por ejemplo, `GET /lugares?grupo=LUGARES&subtipo=FESTIVIDAD`.
@@ -55,7 +57,7 @@ El resultado incluye id, responsableId y estado PENDIENTE. Usa `BIEN` para una o
 
 ## Proponer un lugar
 
-Una persona con sesión iniciada puede enviar **POST /me/propuestas-lugares**. Usa un `categoriaId` obtenido de GET /categorias.
+Una persona con sesión iniciada puede enviar **POST /me/propuestas-lugares**. Usa un `categoriaId` obtenido de **GET /categorias?grupo=LUGARES**.
 
 ```json
 {
@@ -75,7 +77,7 @@ Una persona con sesión iniciada puede enviar **POST /me/propuestas-lugares**. U
 
 - La propuesta queda en `PENDIENTE`. Consulta tus propuestas con **GET /me/propuestas-lugares** y corrige una ficha pendiente o rechazada con **PUT /me/propuestas-lugares/{id}**.
 - El administrador revisa **GET /admin/lugares?grupo=LUGARES&estado=PENDIENTE** y decide en **PATCH /admin/lugares/{id}/publicacion**. El nombre público aparece en `propuestoPor` si la persona envió `mostrarCredito: true`. Los lugares oficiales muestran «Equipo Viajando».
-- El equipo puede crear fichas con **POST /admin/atractivos** usando los mismos subtipos de lugares. Las fechas son opcionales para festividades y eventos culturales. Si se indica la fecha final, también se debe indicar la inicial.
+- El equipo puede crear fichas con **POST /admin/atractivos** usando los mismos subtipos de lugares. Las fechas son opcionales para **Fiestas y eventos**. Si se indica la fecha final, también se debe indicar la inicial. Las fichas anteriores con subtipo `EVENTO_CULTURAL` aparecen como `FESTIVIDAD`.
 
 ## Viaje manual y mapa
 
