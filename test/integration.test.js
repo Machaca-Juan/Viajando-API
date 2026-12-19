@@ -22,6 +22,11 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
   const login=async(email)=> (await api('POST','/auth/login',200,{correo:email,contrasena:clave})).token;
   try{
     await api('GET','/ready',200);
+    const provincias=await api('GET','/ubicaciones/provincias',200);
+    assert.equal(provincias.length,13);
+    assert.equal(provincias.flatMap(p=>p.distritos).length,110);
+    assert.ok(provincias.every(p=>p.distritos.every(d=>d.ubigeo.startsWith(p.ubigeo))));
+    assert.ok(provincias.find(p=>p.ubigeo==='2111').distritos.some(d=>d.ubigeo==='211105' && d.nombre==='San Miguel'));
     const adminEmail='ad-'+tag+'@example.com';
     await rows("INSERT INTO usuarios(nombre,correo,clave,rol) VALUES('Admin',?,?,'ADMINISTRADOR')",[adminEmail,await encode(clave)]);
     const admin=await login(adminEmail), cat=await api('POST','/admin/categorias',201,{nombre:tag},admin);
@@ -53,7 +58,7 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.ok(categoriasLugares.every(c=>c.grupo==='LUGARES' && c.id!==hospedaje.id));
     assert.ok(categoriasOfertas.every(c=>c.grupo==='OFERTAS'));
     const fiesta={
-      ...ficha,nombre:'Fiesta de prueba',subtipo:'FESTIVIDAD',
+      ...ficha,nombre:'Fiesta de prueba',subtipo:'FESTIVIDAD',distritoUbigeo:'210104',zona:null,
       fechaInicio:'2027-02-02',fechaFin:'2027-02-10',mostrarCredito:true
     };
     await api('POST','/me/propuestas-lugares',401,fiesta);
@@ -68,6 +73,10 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.equal(propuesta.estado,'PENDIENTE');
     assert.equal(propuesta.fechaInicio,fiesta.fechaInicio);
     assert.equal(propuesta.grupo,'LUGARES');
+    assert.equal(propuesta.provinciaUbigeo,'2101');
+    assert.equal(propuesta.distrito,'Atuncolla');
+    assert.equal(propuesta.zona,'Atuncolla');
+    await api('POST','/me/propuestas-lugares',400,{...fiesta,distritoUbigeo:'219999'},t1);
     await api('GET','/lugares/'+propuesta.id,404);
     assert.deepEqual(await api('GET','/me/propuestas-lugares',200,null,t2),[]);
     await api('PUT','/me/propuestas-lugares/'+propuesta.id,404,fiesta,t2);
@@ -107,10 +116,12 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     }
     await api('POST','/me/negocios',400,ficha,t1);
     await api('POST','/me/negocios',400,{...ficha,categoriaId:otra.id},t1);
-    const fichaOferta={...ficha,categoriaId:comida.id};
+    const fichaOferta={...ficha,categoriaId:comida.id,distritoUbigeo:'211101'};
     const n=await api('POST','/me/negocios',201,fichaOferta,t1);
     assert.equal(n.subtipo,'SERVICIO');
     assert.equal(n.grupo,'OFERTAS');
+    assert.equal(n.distrito,'Juliaca');
+    assert.equal(n.provincia,'San Román');
     await api('POST','/me/negocios',400,{...fichaOferta,categoriaId:hospedaje.id,subtipo:'BIEN'},t2);
     const producto={...fichaOferta,categoriaId:artesanias.id,nombre:'Recuerdos',subtipo:'BIEN',
       unidadPrecio:'UNIDAD',modalidad:'ENVIO',horario:null};
@@ -161,7 +172,8 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     assert.equal(rechazada.motivoRechazo,motivoRechazo);
     await api('GET','/me/negocios/'+n.id,404,null,t2);
     await api('GET','/lugares/'+n.id,404);
-    const corregida=await api('PUT','/me/negocios/'+n.id,200,{...fichaOferta,nombre:'Mi café'},t1);
+    const corregida=await api('PUT','/me/negocios/'+n.id,200,{...fichaOferta,distritoUbigeo:undefined,nombre:'Mi café'},t1);
+    assert.equal(corregida.distritoUbigeo,'211101');
     assert.equal(corregida.estado,'PENDIENTE');
     assert.equal(corregida.motivoRechazo,null);
     await api('PATCH','/admin/lugares/'+n.id+'/publicacion',200,{estado:'PUBLICADO'},admin);
@@ -180,6 +192,15 @@ test('flujo real: cuentas, permisos, publicación, mapa, reseñas y agenda',asyn
     await api('PUT','/lugares/'+n.id+'/mi-resena',400,{puntuacion:6,comentario:'Inválida'},t2);
     const r=await api('PUT','/lugares/'+n.id+'/mi-resena',200,{puntuacion:5,comentario:'Excelente'},t2);
     assert.equal((await api('GET','/lugares/'+n.id,200)).promedio,5);
+    const avanzados=await api('GET','/lugares?grupo=OFERTAS&provinciaUbigeo=2111&distritoUbigeo=211101&precioMinCentimos=800&precioMaxCentimos=900&unidadPrecio=CONSUMO&puntuacionMinima=4',200);
+    assert.deepEqual(avanzados.map(l=>l.id),[n.id]);
+    assert.deepEqual(await api('GET','/lugares?grupo=OFERTAS&precioMaxCentimos=100',200),[]);
+    assert.ok((await api('GET','/lugares?q=Juliaca',200)).some(l=>l.id===n.id));
+    await api('GET','/lugares?grupo=LUGARES&precioMaxCentimos=100',400);
+    await api('GET','/lugares?provinciaUbigeo=2101&distritoUbigeo=211101',400);
+    const fiestas=await api('GET','/lugares?grupo=LUGARES&distritoUbigeo=210104&fechaDesde=2027-02-09&fechaHasta=2027-02-28',200);
+    assert.deepEqual(fiestas.map(l=>l.id),[propuesta.id]);
+    assert.deepEqual(await api('GET','/lugares?grupo=LUGARES&fechaDesde=2027-02-11',200),[]);
     assert.equal((await api('GET','/lugares/'+n.id+'/resenas',200)).length,1);
     await api('PATCH','/admin/resenas/'+r.id,200,{estado:'OCULTA'},admin);
     assert.equal((await api('GET','/lugares/'+n.id+'/resenas',200)).length,0);

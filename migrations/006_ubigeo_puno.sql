@@ -1,0 +1,160 @@
+-- Códigos INEI del departamento de Puno (21)
+-- https://www.datosabiertos.gob.pe/sites/default/files/Lista_Ubigeos_INEI.csv
+CREATE TABLE IF NOT EXISTS provincias (
+  ubigeo CHAR(4) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  nombre VARCHAR(80) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS distritos (
+  ubigeo CHAR(6) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  provinciaUbigeo CHAR(4) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  nombre VARCHAR(80) NOT NULL,
+  FOREIGN KEY (provinciaUbigeo) REFERENCES provincias(ubigeo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO provincias(ubigeo,nombre) VALUES
+  ('2101','Puno'),
+  ('2102','Azángaro'),
+  ('2103','Carabaya'),
+  ('2104','Chucuito'),
+  ('2105','El Collao'),
+  ('2106','Huancané'),
+  ('2107','Lampa'),
+  ('2108','Melgar'),
+  ('2109','Moho'),
+  ('2110','San Antonio de Putina'),
+  ('2111','San Román'),
+  ('2112','Sandia'),
+  ('2113','Yunguyo')
+ON DUPLICATE KEY UPDATE nombre=provincias.nombre;
+
+INSERT INTO distritos(ubigeo,provinciaUbigeo,nombre) VALUES
+  ('210101','2101','Puno'),
+  ('210102','2101','Ácora'),
+  ('210103','2101','Amantaní'),
+  ('210104','2101','Atuncolla'),
+  ('210105','2101','Capachica'),
+  ('210106','2101','Chucuito'),
+  ('210107','2101','Coata'),
+  ('210108','2101','Huata'),
+  ('210109','2101','Mañazo'),
+  ('210110','2101','Paucarcolla'),
+  ('210111','2101','Pichacani'),
+  ('210112','2101','Platería'),
+  ('210113','2101','San Antonio'),
+  ('210114','2101','Tiquillaca'),
+  ('210115','2101','Vilque'),
+  ('210201','2102','Azángaro'),
+  ('210202','2102','Achaya'),
+  ('210203','2102','Arapa'),
+  ('210204','2102','Asillo'),
+  ('210205','2102','Caminaca'),
+  ('210206','2102','Chupa'),
+  ('210207','2102','José Domingo Choquehuanca'),
+  ('210208','2102','Muñani'),
+  ('210209','2102','Potoni'),
+  ('210210','2102','Samán'),
+  ('210211','2102','San Antón'),
+  ('210212','2102','San José'),
+  ('210213','2102','San Juan de Salinas'),
+  ('210214','2102','Santiago de Pupuja'),
+  ('210215','2102','Tirapata'),
+  ('210301','2103','Macusani'),
+  ('210302','2103','Ajoyani'),
+  ('210303','2103','Ayapata'),
+  ('210304','2103','Coasa'),
+  ('210305','2103','Corani'),
+  ('210306','2103','Crucero'),
+  ('210307','2103','Ituata'),
+  ('210308','2103','Ollachea'),
+  ('210309','2103','San Gabán'),
+  ('210310','2103','Usicayos'),
+  ('210401','2104','Juli'),
+  ('210402','2104','Desaguadero'),
+  ('210403','2104','Huacullani'),
+  ('210404','2104','Kelluyo'),
+  ('210405','2104','Pisacoma'),
+  ('210406','2104','Pomata'),
+  ('210407','2104','Zepita'),
+  ('210501','2105','Ilave'),
+  ('210502','2105','Capazo'),
+  ('210503','2105','Pilcuyo'),
+  ('210504','2105','Santa Rosa'),
+  ('210505','2105','Conduriri'),
+  ('210601','2106','Huancané'),
+  ('210602','2106','Cojata'),
+  ('210603','2106','Huatasani'),
+  ('210604','2106','Inchupalla'),
+  ('210605','2106','Pusi'),
+  ('210606','2106','Rosaspata'),
+  ('210607','2106','Taraco'),
+  ('210608','2106','Vilque Chico'),
+  ('210701','2107','Lampa'),
+  ('210702','2107','Cabanilla'),
+  ('210703','2107','Calapuja'),
+  ('210704','2107','Nicasio'),
+  ('210705','2107','Ocuviri'),
+  ('210706','2107','Palca'),
+  ('210707','2107','Paratía'),
+  ('210708','2107','Pucará'),
+  ('210709','2107','Santa Lucía'),
+  ('210710','2107','Vilavila'),
+  ('210801','2108','Ayaviri'),
+  ('210802','2108','Antauta'),
+  ('210803','2108','Cupi'),
+  ('210804','2108','Llalli'),
+  ('210805','2108','Macarí'),
+  ('210806','2108','Nuñoa'),
+  ('210807','2108','Orurillo'),
+  ('210808','2108','Santa Rosa'),
+  ('210809','2108','Umachiri'),
+  ('210901','2109','Moho'),
+  ('210902','2109','Conima'),
+  ('210903','2109','Huayrapata'),
+  ('210904','2109','Tilali'),
+  ('211001','2110','Putina'),
+  ('211002','2110','Ananea'),
+  ('211003','2110','Pedro Vilca Apaza'),
+  ('211004','2110','Quilcapuncu'),
+  ('211005','2110','Sina'),
+  ('211101','2111','Juliaca'),
+  ('211102','2111','Cabana'),
+  ('211103','2111','Cabanillas'),
+  ('211104','2111','Caracoto'),
+  ('211105','2111','San Miguel'),
+  ('211201','2112','Sandia'),
+  ('211202','2112','Cuyocuyo'),
+  ('211203','2112','Limbani'),
+  ('211204','2112','Patambuco'),
+  ('211205','2112','Phara'),
+  ('211206','2112','Quiaca'),
+  ('211207','2112','San Juan del Oro'),
+  ('211208','2112','Yanahuaya'),
+  ('211209','2112','Alto Inambari'),
+  ('211210','2112','San Pedro de Putina Punco'),
+  ('211301','2113','Yunguyo'),
+  ('211302','2113','Anapia'),
+  ('211303','2113','Copani'),
+  ('211304','2113','Cuturapi'),
+  ('211305','2113','Ollaraya'),
+  ('211306','2113','Tinicachi'),
+  ('211307','2113','Unicachi')
+ON DUPLICATE KEY UPDATE nombre=distritos.nombre;
+
+SET @agregar_distrito = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='lugares' AND COLUMN_NAME='distritoUbigeo'),
+  'SELECT 1',
+  'ALTER TABLE lugares ADD COLUMN distritoUbigeo CHAR(6) CHARACTER SET ascii COLLATE ascii_bin NULL,
+     ADD CONSTRAINT lugares_distrito_fk FOREIGN KEY (distritoUbigeo) REFERENCES distritos(ubigeo),
+     ADD INDEX lugares_distrito_estado (distritoUbigeo,estado)'
+);
+PREPARE agregar_distrito FROM @agregar_distrito;
+EXECUTE agregar_distrito;
+DEALLOCATE PREPARE agregar_distrito;
+
+-- Las tres fichas de demostración se sembraron en la ciudad de Puno.
+UPDATE lugares SET distritoUbigeo='210101'
+WHERE tipo='ATRACTIVO' AND distritoUbigeo IS NULL AND zona='Puno'
+  AND direccion='Dirección de muestra' AND descripcion='Ficha ficticia para la demostración del curso.'
+  AND nombre IN ('Mirador de muestra','Centro cultural de muestra','Paseo de muestra');
