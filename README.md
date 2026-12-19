@@ -82,3 +82,10 @@ Un negocio y un atractivo son dos tipos de **Lugar**. La ficha del responsable y
 `npm test` ejecuta pruebas unitarias del planificador. Para probar la integración crea otra base vacía, por ejemplo **viajando_test**, con permisos para el usuario de pruebas. En una terminal separada configura DATABASE_URL apuntando a esa base y un JWT_SECRET de pruebas. Ejecuta **npm run test:integration**. La prueba migra la base y crea registros identificados con un sufijo único. Conserva sus datos para inspección. Se exige un nombre de base terminado en _test.
 
 Las pruebas ejercitan el registro, las sesiones, la aprobación del responsable, el rechazo al editar un negocio ajeno, las fichas públicas, la moderación, el guardado transaccional y los permisos de los planes. El proyecto entrega el backend; Android se conecta desde sus repositorios con Retrofit.
+
+
+## Ubicación de fichas y búsqueda avanzada
+
+- `GET /api/v1/ubicaciones/provincias` devuelve las 13 provincias de Puno y sus 110 distritos. Los códigos y nombres provienen del [listado UBIGEO del INEI](https://www.datosabiertos.gob.pe/dataset/datos-de-registros-de-nacidos-vivos/resource/573f433b-0d44-46e2-932e-14abb9757860).
+- Envía `distritoUbigeo` al crear o actualizar una ficha. La API obtiene la provincia desde el distrito y conserva latitud y longitud como coordenadas independientes. `zona` permite añadir un sector o referencia. Si se omite y hay un distrito, la API usa el nombre de este. Las fichas antiguas conservan sus datos.
+- En `GET /api/v1/lugares` se pueden combinar `provinciaUbigeo`, `distritoUbigeo`, `subtipo` y `puntuacionMinima`. En ofertas se admite `precioMinCentimos`, `precioMaxCentimos` y `unidadPrecio`. Para fiestas y eventos, `fechaDesde` y `fechaHasta` devuelven fichas cuyo evento se cruza con ese intervalo.

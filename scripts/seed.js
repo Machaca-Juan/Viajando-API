@@ -14,8 +14,8 @@ async function seed(){
       const [c]=await rows('SELECT id FROM categorias WHERE nombre=?',[categoria],db);
       const prev=await rows("SELECT id FROM lugares WHERE nombre=? AND tipo='ATRACTIVO'",[nombre],db);
       if(prev.length) continue;
-      await rows(`INSERT INTO lugares(tipo,nombre,categoriaId,descripcion,direccion,zona,latitud,longitud,precioCentimos,unidadPrecio,estado)
-        VALUES('ATRACTIVO',?,?,'Ficha ficticia para la demostración del curso.','Dirección de muestra','Puno',?,?,?,'ENTRADA','PUBLICADO')`,
+      await rows(`INSERT INTO lugares(tipo,nombre,categoriaId,descripcion,direccion,zona,distritoUbigeo,latitud,longitud,precioCentimos,unidadPrecio,estado)
+        VALUES('ATRACTIVO',?,?,'Ficha ficticia para la demostración del curso.','Dirección de muestra','Puno','210101',?,?,?,'ENTRADA','PUBLICADO')`,
         [nombre,c.id,latitud,longitud,precio],db);
     }
   });

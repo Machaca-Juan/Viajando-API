@@ -1,6 +1,7 @@
 const {T,endpoint,fail,limit,pageFields,audit}=require('../http');
 const {rows,transaction}=require('../db');
 const {camposFoto,procesarFoto,guardarFoto}=require('../fotos');
+const {ubigeoProvincia,ubigeoDistrito,ubicacionFicha}=require('../ubicaciones');
 const ADMIN='ADMINISTRADOR', RESPONSABLE='RESPONSABLE_NEGOCIO';
 const tipos=T.enum('ATRACTIVO','NEGOCIO');
 const grupos={LUGARES:'ATRACTIVO',OFERTAS:'NEGOCIO'};
@@ -14,43 +15,52 @@ const modalidades={BIEN:['RECOJO','ENVIO','RECOJO_Y_ENVIO'],SERVICIO:['CON_RESER
 const estados=T.enum('PENDIENTE','PUBLICADO','RECHAZADO');
 const base={
   nombre:T.text(140),categoriaId:T.int(),descripcion:T.text(2000),
-  direccion:T.text(200),zona:T.text(100),latitud:T.num(-90,90),longitud:T.num(-180,180),
+  direccion:T.text(200),zona:T.nullable(T.text(100)),latitud:T.num(-90,90),longitud:T.num(-180,180),
   precioCentimos:T.nullable(T.int(0)),unidadPrecio:T.nullable(T.enum(...unidades.SERVICIO,...unidades.BIEN)),
   horario:T.nullable(T.text(200)),contacto:T.nullable(T.text(150)),fotoUrl:T.nullable({type:'string',format:'uri',maxLength:800})
 };
-const requeridos=['nombre','categoriaId','descripcion','direccion','zona','latitud','longitud'];
+const requeridos=['nombre','categoriaId','descripcion','direccion','latitud','longitud'];
 const camposLugar={
-  ...base,...camposFoto,subtipo:T.enum(...subtiposLugar),fechaInicio:T.nullable(T.date),fechaFin:T.nullable(T.date)
+  ...base,...camposFoto,distritoUbigeo:ubigeoDistrito,subtipo:T.enum(...subtiposLugar),fechaInicio:T.nullable(T.date),fechaFin:T.nullable(T.date)
 };
 const bodyLugar=T.obj(camposLugar,requeridos);
 const bodyPropuesta=T.obj({...camposLugar,mostrarCredito:T.bool()},requeridos);
 const bodyNegocio=T.obj({
-  ...base,...camposFoto,subtipo:T.enum(...subtiposOferta),contacto:T.text(150),
+  ...base,...camposFoto,distritoUbigeo:ubigeoDistrito,subtipo:T.enum(...subtiposOferta),contacto:T.text(150),
   modalidad:T.nullable(T.enum(...modalidades.BIEN,...modalidades.SERVICIO)),
   categoriaPersonalizada:T.nullable(T.text(80))
 },[...requeridos,'contacto']);
 const bodyPublicacion=T.obj({estado:estados,motivoRechazo:T.text(500,5)},['estado']);
 function datos(b) {
   if ((b.precioCentimos!=null)!==(b.unidadPrecio!=null)) fail(400,'Precio y unidad deben ir juntos.');
-  return Object.keys(base).map(k=>b[k]??null);
+  return campos.map(k=>b[k]??null);
 }
-const campos=Object.keys(base);
+const campos=[...Object.keys(base),'distritoUbigeo'];
+const promedioSQL="(SELECT ROUND(AVG(r.puntuacion),1) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1)";
+const filtrosAvanzados={
+  provinciaUbigeo:ubigeoProvincia,distritoUbigeo:ubigeoDistrito,
+  precioMinCentimos:T.int(0),precioMaxCentimos:T.int(0),unidadPrecio:base.unidadPrecio,
+  puntuacionMinima:T.int(1,5),fechaDesde:T.date,fechaHasta:T.date,
+};
 const subtipoLugarSQL="CASE WHEN l.subtipo='EVENTO_CULTURAL' THEN 'FESTIVIDAD' WHEN l.subtipo IS NOT NULL THEN l.subtipo WHEN l.tipo='NEGOCIO' THEN 'SERVICIO' ELSE 'ATRACTIVO_TURISTICO' END";
 function seleccionLugar(incluirMotivo = false) {
   return `SELECT l.id,l.tipo,l.responsableId,l.estado,${campos.map(campo=>`l.${campo}`).join(',')},
   CASE l.tipo WHEN 'NEGOCIO' THEN 'OFERTAS' ELSE 'LUGARES' END AS grupo,
   ${subtipoLugarSQL} AS subtipo,l.fechaInicio,l.fechaFin,l.modalidad,
+  d.nombre AS distrito,p.ubigeo AS provinciaUbigeo,p.nombre AS provincia,
   (foto.lugarId IS NOT NULL) AS tieneFotoAdjunta,
   CASE WHEN foto.lugarId IS NOT NULL AND l.estado='PUBLICADO' THEN CONCAT('/api/v1/lugares/',l.id,'/foto') END AS fotoRuta,
   CASE WHEN l.tipo='ATRACTIVO' AND l.propuestoPorId IS NULL THEN 'Equipo Viajando'
        WHEN l.mostrarCredito=1 THEN proponente.nombre END AS propuestoPor,
   ${incluirMotivo ? 'l.motivoRechazo,l.propuestoPorId,proponente.nombre AS nombreProponente,l.mostrarCredito,' : ''}
   COALESCE(l.categoriaPersonalizada,cl.nombre,co.nombre,c.nombre) AS categoria,l.categoriaPersonalizada,
-  (SELECT ROUND(AVG(r.puntuacion),1) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1) AS promedio,
+  ${promedioSQL} AS promedio,
   (SELECT COUNT(*) FROM resenas r WHERE r.lugarId=l.id AND r.visible=1) AS totalResenas
   FROM lugares l JOIN categorias c ON c.id=l.categoriaId
   LEFT JOIN categorias_lugares cl ON l.tipo='ATRACTIVO' AND cl.categoriaId=c.id
   LEFT JOIN categorias_ofertas co ON l.tipo='NEGOCIO' AND co.categoriaId=c.id
+  LEFT JOIN distritos d ON d.ubigeo=l.distritoUbigeo
+  LEFT JOIN provincias p ON p.ubigeo=d.provinciaUbigeo
   LEFT JOIN fotos_lugares foto ON foto.lugarId=l.id
   LEFT JOIN usuarios proponente ON proponente.id=l.propuestoPorId`;
 }
@@ -113,9 +123,10 @@ async function crear(tipo,b,dueno,actor,propuestoPorId=null) {
     }
     const catalogo=datosCatalogo(tipo,b);
     const personalizada=await categoriaPersonalizada(tipo,b,catalogo[0],db);
+    const ubicacion=await ubicacionFicha(b,db);
     const columnas=['tipo','responsableId','propuestoPorId','mostrarCredito','subtipo','fechaInicio','fechaFin','categoriaPersonalizada','modalidad',...campos];
     const result=await rows('INSERT INTO lugares('+columnas.join(',')+') VALUES('+columnas.map(()=>'?').join(',')+')',
-      [tipo,dueno,propuestoPorId,b.mostrarCredito===true,...catalogo,personalizada,datosOferta(tipo,b,catalogo[0]),...datos(b)],db);
+      [tipo,dueno,propuestoPorId,b.mostrarCredito===true,...catalogo,personalizada,datosOferta(tipo,b,catalogo[0]),...datos({...b,...ubicacion})],db);
     await guardarFoto(db,result.insertId,foto,b);
     await audit(db,actor,propuestoPorId===null?'CREAR_'+tipo:'PROPONER_LUGAR',result.insertId);
     return uno(result.insertId,false,db);
@@ -124,15 +135,16 @@ async function crear(tipo,b,dueno,actor,propuestoPorId=null) {
 async function editar(tipo,id,b,actor,propietario) {
   const foto=await procesarFoto(b);
   return transaction(async db=>{
-    const [l]=await rows('SELECT responsableId,propuestoPorId,mostrarCredito,tipo,estado,subtipo,fechaInicio,fechaFin,categoriaId,categoriaPersonalizada,unidadPrecio,modalidad FROM lugares WHERE id=? FOR UPDATE',[id],db);
+    const [l]=await rows('SELECT responsableId,propuestoPorId,mostrarCredito,tipo,estado,subtipo,fechaInicio,fechaFin,categoriaId,categoriaPersonalizada,unidadPrecio,modalidad,distritoUbigeo FROM lugares WHERE id=? FOR UPDATE',[id],db);
     if(!l || l.tipo!==tipo || (propietario && l[propietario]!==actor)) fail(404,'Lugar no disponible para esta cuenta.');
     if(propietario==='propuestoPorId' && l.estado==='PUBLICADO') fail(409,'La propuesta ya fue publicada.');
+    const ubicacion=await ubicacionFicha(b,db,l);
     const credito=b.mostrarCredito??l.mostrarCredito;
     const catalogo=datosCatalogo(tipo,b,l);
     const personalizada=await categoriaPersonalizada(tipo,b,catalogo[0],db,l);
     await rows('UPDATE lugares SET '+campos.map(k=>k+'=?').join(',')+
       ",subtipo=?,fechaInicio=?,fechaFin=?,categoriaPersonalizada=?,modalidad=?,mostrarCredito=?,estado='PENDIENTE',motivoRechazo=NULL WHERE id=?",
-      [...datos(b),...catalogo,personalizada,datosOferta(tipo,b,catalogo[0],l),credito,id],db);
+      [...datos({...b,...ubicacion}),...catalogo,personalizada,datosOferta(tipo,b,catalogo[0],l),credito,id],db);
     await guardarFoto(db,id,foto,b);
     await audit(db,actor,'EDITAR_'+tipo,id);
     return uno(id,false,db);
@@ -142,6 +154,29 @@ async function editar(tipo,id,b,actor,propietario) {
 function filtrarCatalogo(q,cond,args) {
   if(q.grupo!==undefined){cond.push('l.tipo=?');args.push(grupos[q.grupo]);}
   if(q.subtipo!==undefined){cond.push(subtipoLugarSQL+'=?');args.push(q.subtipo==='EVENTO_CULTURAL'?'FESTIVIDAD':q.subtipo);}
+}
+
+function aplicarFiltrosAvanzados(q,cond,args) {
+  if(q.provinciaUbigeo && q.distritoUbigeo && !q.distritoUbigeo.startsWith(q.provinciaUbigeo))
+    fail(400,'El distrito no pertenece a la provincia indicada.');
+  if(q.provinciaUbigeo){cond.push('d.provinciaUbigeo=?');args.push(q.provinciaUbigeo);}
+  if(q.distritoUbigeo){cond.push('l.distritoUbigeo=?');args.push(q.distritoUbigeo);}
+  if(q.puntuacionMinima){cond.push(promedioSQL+'>=?');args.push(q.puntuacionMinima);}
+  const precio=q.precioMinCentimos!==undefined || q.precioMaxCentimos!==undefined || q.unidadPrecio!==undefined;
+  const fecha=q.fechaDesde!==undefined || q.fechaHasta!==undefined;
+  if(precio && (fecha || q.grupo==='LUGARES' || q.tipo==='ATRACTIVO' || subtiposLugar.includes(q.subtipo)))
+    fail(400,'El filtro de precio se aplica a bienes y servicios.');
+  if(fecha && (q.grupo==='OFERTAS' || q.tipo==='NEGOCIO' || (q.subtipo && !['FESTIVIDAD','EVENTO_CULTURAL'].includes(q.subtipo))))
+    fail(400,'El filtro de fechas se aplica a fiestas y eventos.');
+  if(q.precioMinCentimos>q.precioMaxCentimos) fail(400,'El precio mínimo supera al máximo.');
+  if(q.fechaDesde && q.fechaHasta && q.fechaDesde>q.fechaHasta) fail(400,'La fecha inicial supera a la final.');
+  if(precio) cond.push("l.tipo='NEGOCIO'");
+  if(fecha) cond.push("l.tipo='ATRACTIVO'","l.subtipo IN ('FESTIVIDAD','EVENTO_CULTURAL')","l.fechaInicio IS NOT NULL");
+  const condiciones=[
+    ['precioMinCentimos','l.precioCentimos>=?'],['precioMaxCentimos','l.precioCentimos<=?'],
+    ['unidadPrecio','l.unidadPrecio=?'],['fechaDesde','COALESCE(l.fechaFin,l.fechaInicio)>=?'],['fechaHasta','l.fechaInicio<=?']
+  ];
+  for(const [filtro,sql] of condiciones) if(q[filtro]!==undefined){cond.push(sql);args.push(q[filtro]);}
 }
 
 endpoint('get','/categorias','Listar categorías por grupo',{query:{grupo:grupoCategoria,subtipo:T.enum(...subtiposOferta)}},({filtros:{grupo,subtipo}})=>{
@@ -160,12 +195,17 @@ endpoint('get','/categorias','Listar categorías por grupo',{query:{grupo:grupoC
     LEFT JOIN categorias_ofertas co ON co.categoriaId=c.id
     WHERE COALESCE(co.permitePersonalizada,0)=0 ORDER BY nombre`);
 });
-endpoint('get','/lugares','Buscar catálogo y marcadores publicados',{query:{...pageFields,...filtrosCatalogo,q:T.text(140),tipo:tipos,
+endpoint('get','/lugares','Buscar catálogo y marcadores publicados',{query:{...pageFields,...filtrosCatalogo,...filtrosAvanzados,q:T.text(140),tipo:tipos,
   categoriaId:T.int(),zona:T.text(100),sur:T.num(-90,90),norte:T.num(-90,90),oeste:T.num(-180,180),este:T.num(-180,180)}},({filtros:q})=>{
   const cond=["l.estado='PUBLICADO'"],args=[];
   filtrarCatalogo(q,cond,args);
+  aplicarFiltrosAvanzados(q,cond,args);
   for(const k of ['tipo','categoriaId','zona']) if(q[k]!==undefined){cond.push('l.'+k+'=?');args.push(q[k]);}
-  if(q.q){cond.push('(LOCATE(?,l.nombre)>0 OR LOCATE(?,l.categoriaPersonalizada)>0)');args.push(q.q,q.q);}
+  if(q.q){
+    const columnas=['l.nombre','COALESCE(l.categoriaPersonalizada,cl.nombre,co.nombre,c.nombre)','l.zona','d.nombre','p.nombre'];
+    cond.push('('+columnas.map(columna=>'LOCATE(?,'+columna+')>0').join(' OR ')+')');
+    args.push(...columnas.map(()=>q.q));
+  }
   const box=[q.sur,q.norte,q.oeste,q.este];
   if(box.some(v=>v!==undefined)){
     if(box.some(v=>v===undefined)||q.sur>q.norte||q.oeste>q.este) fail(400,'Indica un rectángulo válido (sur,norte,oeste,este).');

@@ -166,6 +166,22 @@
           "longitud": {
             "type": "number"
           },
+          "distritoUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "distrito": {
+            "type": "string",
+            "nullable": true
+          },
+          "provinciaUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "provincia": {
+            "type": "string",
+            "nullable": true
+          },
           "precioCentimos": {
             "type": "integer",
             "nullable": true
@@ -259,6 +275,10 @@
           "zona",
           "latitud",
           "longitud",
+          "distritoUbigeo",
+          "distrito",
+          "provinciaUbigeo",
+          "provincia",
           "precioCentimos",
           "unidadPrecio",
           "horario",
@@ -309,6 +329,22 @@
           },
           "longitud": {
             "type": "number"
+          },
+          "distritoUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "distrito": {
+            "type": "string",
+            "nullable": true
+          },
+          "provinciaUbigeo": {
+            "type": "string",
+            "nullable": true
+          },
+          "provincia": {
+            "type": "string",
+            "nullable": true
           },
           "precioCentimos": {
             "type": "integer",
@@ -422,6 +458,10 @@
           "zona",
           "latitud",
           "longitud",
+          "distritoUbigeo",
+          "distrito",
+          "provinciaUbigeo",
+          "provincia",
           "precioCentimos",
           "unidadPrecio",
           "horario",
@@ -445,6 +485,43 @@
           "propuestoPorId",
           "nombreProponente",
           "mostrarCredito"
+        ]
+      },
+      "Distrito": {
+        "type": "object",
+        "properties": {
+          "ubigeo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ubigeo",
+          "nombre"
+        ]
+      },
+      "Provincia": {
+        "type": "object",
+        "properties": {
+          "ubigeo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "distritos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Distrito"
+            }
+          }
+        },
+        "required": [
+          "ubigeo",
+          "nombre",
+          "distritos"
         ]
       },
       "Categoria": {
@@ -1307,6 +1384,41 @@
         }
       }
     },
+    "/ubicaciones/provincias": {
+      "get": {
+        "summary": "Provincias y distritos de Puno",
+        "tags": [
+          "ubicaciones"
+        ],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Respuesta JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Provincia"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error JSON con campo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/categorias": {
       "get": {
         "summary": "Listar categorías por grupo",
@@ -1420,6 +1532,97 @@
                 "SERVICIO",
                 "BIEN"
               ]
+            }
+          },
+          {
+            "name": "provinciaUbigeo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 4,
+              "pattern": "^21[0-9]{2}$"
+            }
+          },
+          {
+            "name": "distritoUbigeo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 6,
+              "maxLength": 6,
+              "pattern": "^21[0-9]{4}$"
+            }
+          },
+          {
+            "name": "precioMinCentimos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "precioMaxCentimos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "unidadPrecio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PERSONA",
+                "NOCHE",
+                "CONSUMO",
+                "ENTRADA",
+                "HORA",
+                "VIAJE",
+                "SERVICIO",
+                "UNIDAD",
+                "PAQUETE",
+                "KILO"
+              ],
+              "nullable": true
+            }
+          },
+          {
+            "name": "puntuacionMinima",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "fechaDesde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fechaHasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           },
           {
@@ -1721,7 +1924,8 @@
                   "zona": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "nullable": true
                   },
                   "latitud": {
                     "type": "number",
@@ -1782,6 +1986,12 @@
                   "quitarFotoAdjunta": {
                     "type": "boolean"
                   },
+                  "distritoUbigeo": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^21[0-9]{4}$"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
@@ -1812,7 +2022,6 @@
                   "categoriaId",
                   "descripcion",
                   "direccion",
-                  "zona",
                   "latitud",
                   "longitud",
                   "contacto"
@@ -1946,7 +2155,8 @@
                   "zona": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "nullable": true
                   },
                   "latitud": {
                     "type": "number",
@@ -2007,6 +2217,12 @@
                   "quitarFotoAdjunta": {
                     "type": "boolean"
                   },
+                  "distritoUbigeo": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^21[0-9]{4}$"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
@@ -2037,7 +2253,6 @@
                   "categoriaId",
                   "descripcion",
                   "direccion",
-                  "zona",
                   "latitud",
                   "longitud",
                   "contacto"
@@ -2171,7 +2386,8 @@
                   "zona": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "nullable": true
                   },
                   "latitud": {
                     "type": "number",
@@ -2233,6 +2449,12 @@
                   "quitarFotoAdjunta": {
                     "type": "boolean"
                   },
+                  "distritoUbigeo": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^21[0-9]{4}$"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
@@ -2260,7 +2482,6 @@
                   "categoriaId",
                   "descripcion",
                   "direccion",
-                  "zona",
                   "latitud",
                   "longitud"
                 ],
@@ -2346,7 +2567,8 @@
                   "zona": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "nullable": true
                   },
                   "latitud": {
                     "type": "number",
@@ -2408,6 +2630,12 @@
                   "quitarFotoAdjunta": {
                     "type": "boolean"
                   },
+                  "distritoUbigeo": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^21[0-9]{4}$"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
@@ -2435,7 +2663,6 @@
                   "categoriaId",
                   "descripcion",
                   "direccion",
-                  "zona",
                   "latitud",
                   "longitud"
                 ],
@@ -3017,7 +3244,8 @@
                   "zona": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "nullable": true
                   },
                   "latitud": {
                     "type": "number",
@@ -3079,6 +3307,12 @@
                   "quitarFotoAdjunta": {
                     "type": "boolean"
                   },
+                  "distritoUbigeo": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^21[0-9]{4}$"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
@@ -3103,7 +3337,6 @@
                   "categoriaId",
                   "descripcion",
                   "direccion",
-                  "zona",
                   "latitud",
                   "longitud"
                 ],
@@ -3190,7 +3423,8 @@
                   "zona": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "nullable": true
                   },
                   "latitud": {
                     "type": "number",
@@ -3252,6 +3486,12 @@
                   "quitarFotoAdjunta": {
                     "type": "boolean"
                   },
+                  "distritoUbigeo": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^21[0-9]{4}$"
+                  },
                   "subtipo": {
                     "type": "string",
                     "enum": [
@@ -3276,7 +3516,6 @@
                   "categoriaId",
                   "descripcion",
                   "direccion",
-                  "zona",
                   "latitud",
                   "longitud"
                 ],

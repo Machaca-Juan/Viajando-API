@@ -57,6 +57,7 @@ function check(schema, value, label, query=false) {
   if (schema.format!=='password') value=value.trim();
   if (value.length<(schema.minLength||0) || value.length>(schema.maxLength||Infinity)) return bad();
   if (schema.enum && !schema.enum.includes(value)) return bad();
+  if (schema.pattern && !new RegExp(schema.pattern).test(value)) return bad();
   if (schema.format==='email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return bad();
   if (schema.format==='uri') {
     let url; try {url=new URL(value);} catch { return bad(); }

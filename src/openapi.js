@@ -10,7 +10,8 @@ function documentar(spec) {
   const obj=properties=>({type:'object',properties,required:Object.keys(properties)});
   const usuario={id:entero,nombre:texto,correo:texto,rol:texto};
   const lugar={id:entero,tipo:texto,nombre:texto,categoriaId:entero,descripcion:texto,direccion:texto,zona:texto,
-    latitud:numero,longitud:numero,precioCentimos:nulo(entero),unidadPrecio:nulo(texto),horario:nulo(texto),
+    latitud:numero,longitud:numero,distritoUbigeo:nulo(texto),distrito:nulo(texto),
+    provinciaUbigeo:nulo(texto),provincia:nulo(texto),precioCentimos:nulo(entero),unidadPrecio:nulo(texto),horario:nulo(texto),
     contacto:nulo(texto),fotoUrl:nulo(texto),fotoRuta:nulo(texto),tieneFotoAdjunta:entero,modalidad:nulo(texto),responsableId:nulo(entero),estado:texto,categoria:texto,
     grupo:{type:'string',enum:['LUGARES','OFERTAS']},
     subtipo:{type:'string',enum:['ATRACTIVO_TURISTICO','FESTIVIDAD','SERVICIO','BIEN']},
@@ -28,6 +29,7 @@ function documentar(spec) {
       ...lugar,motivoRechazo:nulo(texto),propuestoPorId:nulo(entero),nombreProponente:nulo(texto),
       mostrarCredito:{type:'integer',enum:[0,1]}
     }),
+    Distrito:obj({ubigeo:texto,nombre:texto}), Provincia:obj({ubigeo:texto,nombre:texto,distritos:list('Distrito')}),
     Categoria:obj({
       id:entero,nombre:texto,grupo:nulo({type:'string',enum:['LUGARES','OFERTAS']}),
       permitePersonalizada:{type:'integer',enum:[0,1]}
@@ -50,7 +52,7 @@ function documentar(spec) {
     'GET /health':'Salud','GET /ready':'Estado',
     'POST /auth/registro':'Registro','POST /auth/login':'Login','POST /auth/recuperar':'Recuperacion',
     'GET /me':'Usuario','PATCH /me':'Usuario','GET /me/solicitudes':'Solicitud[]','POST /me/solicitudes':'Decision',
-    'GET /categorias':'Categoria[]','GET /lugares':'Lugar[]','GET /lugares/{id}':'Lugar',
+    'GET /ubicaciones/provincias':'Provincia[]','GET /categorias':'Categoria[]','GET /lugares':'Lugar[]','GET /lugares/{id}':'Lugar',
     'GET /me/negocios':'LugarRevision[]','GET /me/negocios/{id}':'LugarRevision','POST /me/negocios':'LugarRevision','PUT /me/negocios/{id}':'LugarRevision',
     'GET /me/propuestas-lugares':'LugarRevision[]','POST /me/propuestas-lugares':'LugarRevision',
     'PUT /me/propuestas-lugares/{id}':'LugarRevision',
