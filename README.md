@@ -54,6 +54,12 @@ En Swagger ejecuta POST /auth/login y copia el campo token. Pulsa **Authorize**,
 
 Documentación del proveedor: [Express](https://railway.com/guides/express), [MySQL y variables](https://docs.railway.com/databases/mysql), [comandos previos al despliegue](https://docs.railway.com/deployments/pre-deploy-command).
 
+### Recorridos en el mapa
+
+Despliega la API y agrega `GOOGLE_ROUTES_API_KEY` a las variables del servicio en Railway. Usa una clave de servidor restringida a [Routes API](https://developers.google.com/maps/documentation/routes/get-api-key). La clave de Maps SDK de Android sigue configurada por separado. Este cambio no requiere una migración de MySQL.
+
+`POST /api/v1/itinerarios/recorrido` requiere sesión y admite hasta diez tramos por petición. Solo consulta a Google cuando el viajero pide el trazado. `GOOGLE_ROUTES_MAX_DIA` limita las consultas por proceso (100 por defecto). Configura el cupo también en Google Cloud si necesitas que se mantenga entre reinicios o réplicas.
+
 ## 4. Contrato para Android
 
 - Producción: `https://TU-DOMINIO/api/v1/`. Desarrollo con emulador: `http://10.0.2.2:3000/api/v1/`. Android necesita permiso INTERNET; el HTTP local puede necesitar una excepción exclusiva de debug. Usa HTTPS en la nube.
