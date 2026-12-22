@@ -62,6 +62,10 @@ function documentar(spec) {
     ResenaPublica:obj({id:entero,autor:texto,puntuacion:estrellas,comentario:texto}),
     Itinerario:obj(viaje), Parada:obj({dia:entero,orden:entero,lugarId:entero,nombre:texto,latitud:numero,longitud:numero,costoCentimos:nulo(entero)}),
     Agenda:obj({...viaje,paradas:list('Parada'),totalConocidoCentimos:entero,preciosPendientes:entero}),
+    TrazoRuta:{type:'object',required:['puntos'],properties:{
+      puntos:{type:'array',items:{type:'array',minItems:2,maxItems:2,items:numero,description:'Latitud y longitud'}},
+      noDisponible:{type:'boolean'}
+    }},
     Subtotal:obj({dia:entero,costoCentimos:entero}),
     Opcion:obj({estrategia:texto,totalCentimos:entero,saldoCentimos:entero,paradas:list('Parada'),subtotales:list('Subtotal')}),
     Propuestas:obj({fechaInicio:viaje.fechaInicio,dias:entero,presupuestoCentimos:entero,opciones:list('Opcion')})
@@ -86,7 +90,7 @@ function documentar(spec) {
     'GET /me/favoritos':'Lugar[]','GET /me/recomendaciones':'Lugar[]','GET /lugares/{id}/resenas':'ResenaPublica[]',
     'PUT /lugares/{id}/mi-resena':'Resena','GET /admin/resenas':'ResenaAdmin[]','PATCH /admin/resenas/{id}':'Decision',
     'GET /itinerarios':'Itinerario[]','POST /itinerarios':'Agenda','GET /itinerarios/{id}':'Agenda',
-    'PUT /itinerarios/{id}':'Agenda','POST /itinerarios/propuestas':'Propuestas'
+    'PUT /itinerarios/{id}':'Agenda','POST /itinerarios/propuestas':'Propuestas','POST /itinerarios/recorrido':'TrazoRuta[]'
   };
   for(const [path,methods] of Object.entries(spec.paths)){
     for(const [method,op] of Object.entries(methods)){

@@ -1,9 +1,15 @@
 const {T,endpoint,fail,limit,pageFields}=require('../http');
 const {rows,transaction}=require('../db');
 const {proponer}=require('../planificador');
+const {calcularRecorrido,MAXIMO_TRAMOS}=require('../recorrido');
 const settings={fechaInicio:T.date,dias:T.int(1,30),presupuestoCentimos:T.int(0)};
 const parada=T.obj({dia:T.int(1,30),lugarId:T.int()});
 const plan=T.obj({nombre:T.text(140),...settings,paradas:T.arr(parada,90)});
+const puntoRuta=T.obj({latitud:T.num(-85,85),longitud:T.num(-180,180),muellePuno:T.bool()});
+const tramoRuta=T.obj({origen:puntoRuta,destino:puntoRuta});
+
+endpoint('post','/itinerarios/recorrido','Trazar tramos por la red vial de Google Maps',{auth:true,
+ body:T.obj({tramos:T.arr(tramoRuta,MAXIMO_TRAMOS)})},({body})=>calcularRecorrido(body.tramos));
 
 async function detalle(id,usuarioId,db) {
   const [p]=await rows('SELECT id,nombre,fechaInicio,dias,presupuestoCentimos FROM itinerarios WHERE id=? AND usuarioId=?',[id,usuarioId],db);
